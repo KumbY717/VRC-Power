@@ -1,0 +1,145 @@
+/* ==========================================================================
+   "VRC" style (Account > Settings > Style): the logo's navy and gold, with a polished-metal feel.
+   Like Deep, it changes COLOURS and SHADING only: same layout, shapes and fonts.
+   Dark = midnight navy with brushed steel cards and gold fills. Light = brushed silver with navy text.
+   Everything is scoped to html[data-style="vrc"], so Joy and Deep are untouched.
+   ========================================================================== */
+
+/* ---------- VRC, dark: midnight navy, steel and gold ---------- */
+html[data-style="vrc"]:not([data-theme="light"]) {
+  color-scheme: dark;
+  --bg: #050a14;
+  --surface: #111c30;
+  --raised: #1d2c47;
+  --line: #4d6286;
+  --fg: #f2f5fb;
+  --muted: #a8b5cb;
+  --lime: #f0aa50;
+  --lime-text: #f6b964;
+  --ink: #0c1526;
+  --warn: #ffcf5a;
+  --warn-text: #ffcf5a;
+  --bad: #ff8080;
+  --bad-text: #ff8080;
+  --sky: #79b4ff;
+  --violet: #b3a3ff;
+  --sun: #ffe08a;
+  --focus: #f6b964;
+  --shadow: 0 0 0 1px rgba(160, 185, 230, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 18px 38px -14px rgba(0, 0, 0, 0.9);
+
+  --glow: rgba(240, 170, 80, 0.42);
+  /* gold with a bright top, a darker band through the middle and a second light band below: reads as polished metal */
+  --accent-grad: linear-gradient(172deg, #ffe3b0 0%, #f6bd70 18%, #f0aa50 40%, #d58f38 62%, #f2b062 82%, #e19a42 100%);
+  --text-grad: linear-gradient(180deg, #ffe6b8 0%, #f6b964 45%, #d9953c 60%, #f7c47c 100%);
+  /* brushed steel: faint horizontal grain plus a diagonal highlight */
+  --surface-art: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.035) 62%, rgba(255, 255, 255, 0) 100%);
+  --bg-art: radial-gradient(60rem 30rem at 8% -12rem, rgba(240, 170, 80, 0.12), transparent 70%),
+    radial-gradient(56rem 34rem at 105% 0%, rgba(80, 125, 205, 0.2), transparent 70%),
+    linear-gradient(180deg, #07101f 0%, #050a14 55%, #040812 100%);
+
+  --map-bg: #091222;
+  --map-block: #12213a;
+  --map-road: #2a3d5e;
+  --map-line: #5f789e;
+  --map-park: #123a3c;
+  --map-tree: #1b5650;
+  --map-water: #0d3866;
+  --map-text: #9fb2cf;
+}
+
+/* ---------- VRC, light: brushed silver with navy and gold ---------- */
+html[data-style="vrc"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #dde3ec;
+  --surface: #ffffff;
+  --raised: #cdd6e3;
+  --line: #6c7e99;
+  --fg: #0b1730;
+  --muted: #43526c;
+  --lime: #f0aa50;
+  --lime-text: #1b3f73;
+  --ink: #0c1a33;
+  --warn: #f0a81e;
+  --warn-text: #8a4f00;
+  --bad: #d9483b;
+  --bad-text: #b3261e;
+  --sky: #2f7fd6;
+  --violet: #6d5ce0;
+  --sun: #f5c542;
+  --focus: #1b3f73;
+  --shadow: 0 0 0 1px rgba(20, 40, 80, 0.1), 0 1px 2px rgba(20, 40, 80, 0.08),
+    0 16px 32px -12px rgba(20, 40, 90, 0.28);
+
+  --glow: rgba(240, 170, 80, 0.45);
+  --accent-grad: linear-gradient(172deg, #ffe3b0 0%, #f6bd70 18%, #f0aa50 40%, #d58f38 62%, #f2b062 82%, #e19a42 100%);
+  --text-grad: linear-gradient(180deg, #4a7bbd 0%, #1f4a85 45%, #163762 60%, #2d5a96 100%);
+  --surface-art: repeating-linear-gradient(0deg, rgba(20, 40, 80, 0.012) 0 1px, transparent 1px 3px),
+    linear-gradient(135deg, #ffffff 0%, #f3f6fa 45%, #ffffff 62%, #eef2f7 100%);
+  --bg-art: linear-gradient(115deg, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0.6) 46%, rgba(255, 255, 255, 0) 56%),
+    radial-gradient(50rem 26rem at 100% 0%, rgba(240, 170, 80, 0.16), transparent 70%),
+    linear-gradient(160deg, #eef1f6 0%, #dde3ec 50%, #cdd6e3 100%);
+
+  --map-bg: #dce3ee;
+  --map-block: #c9d3e3;
+  --map-road: #ffffff;
+  --map-line: #98a8c0;
+  --map-park: #b7d4c4;
+  --map-tree: #93c0a8;
+  --map-water: #a9cbe8;
+  --map-text: #4a5a75;
+}
+
+/* ---------- High contrast (Account > Settings) ---------- */
+html[data-style="vrc"][data-contrast="high"]:not([data-theme="light"]) {
+  --line: #8097bb;
+  --muted: #d3dcec;
+  --raised: #25365a;
+  --map-line: #8ea6c9;
+}
+html[data-style="vrc"][data-theme="light"][data-contrast="high"] {
+  --line: #4a5d7b;
+  --muted: #27344d;
+  --raised: #c3cedf;
+  --map-line: #6c7f9f;
+}
+
+/* ---------- Shading ---------- */
+html[data-style="vrc"] .bg-bg {
+  background-image: var(--bg-art);
+  background-attachment: fixed;
+}
+html[data-style="vrc"] .bg-surface {
+  background-image: var(--surface-art);
+}
+/* every accent fill becomes polished gold, with a bright top edge and a darker lower edge */
+html[data-style="vrc"] .bg-lime {
+  background-image: var(--accent-grad);
+}
+html[data-style="vrc"] .bg-lime:not(.shadow-card):not([class*="shadow-["]) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(110, 60, 0, 0.35);
+}
+html[data-style="vrc"] .bg-lime.shadow-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(110, 60, 0, 0.35), var(--shadow),
+    0 12px 32px -12px var(--glow);
+}
+
+/* accent text sitting on a dark (ink) button stays gold */
+html[data-style="vrc"] .bg-ink.text-lime,
+html[data-style="vrc"] .bg-ink .text-lime {
+  color: var(--lime);
+}
+
+/* big headline words in the accent colour get a metallic gradient (gold on dark, navy on light) */
+html[data-style="vrc"] :is(h1, h2) .text-lime {
+  background-image: var(--text-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+html[data-style="vrc"] ::selection {
+  background: color-mix(in srgb, var(--lime) 40%, transparent);
+}

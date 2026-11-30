@@ -1,15 +1,15 @@
 import { randomInt } from "node:crypto";
 import type { PaymentDto } from "@/lib/appTypes";
-import { isEcocash, isOnemoney, normalizePhone } from "@/lib/validate";
+import { isEcocash, isZwMobile, normalizePhone } from "@/lib/validate";
 import { audit } from "./audit";
 import { db } from "./db";
 import { ApiError } from "./http";
-import { amountToCents, hashIsValid, isSimulated, paynowConfig, paynowInitiate, paynowPoll, parseForm } from "./paynow";
+import { amountToCents, hashIsValid, isRedirect, isSimulated, paynowConfig, paynowInitiate, paynowPoll, parseForm } from "./paynow";
 import type { PayMethod, Polled } from "./paynow";
 import { enforce } from "./rateLimit";
 import { creditCash, lockWallet } from "./wallet";
 
-export const METHOD_LABEL: Record<PayMethod, string> = { ecocash: "EcoCash", onemoney: "OneMoney", card: "Visa / Mastercard" };
+export const METHOD_LABEL: Record<PayMethod, string> = { ecocash: "EcoCash", innbucks: "InnBucks", paygo: "PayGo", onemoney: "OneMoney", card: "Visa / Mastercard" };
 
 const fail = (code: string, message: string) => new ApiError(400, code, message);
 const PAID = new Set(["paid", "awaiting delivery", "delivered"]);
@@ -18,7 +18,7 @@ const REVERSED = new Set(["refunded", "disputed"]);
 
 type PaymentRow = {
   id: string; reference: string; userId: string; method: string; phone: string | null; amountCents: number; status: string; paynowStatus: string;
-  paynowReference: string | null; pollUrl: string | null; browserUrl: string | null; instructions: string | null; error: string | null;
+  paynowReference: string | null; pollUrl: string | null; browserUrl: string | null; instructions: string | null; authCode: string | null; authExpires: string | null; error: string | null;
   flag: string | null; createdAt: Date; lastCheckedAt: Date | null; creditedAt: Date | null;
 };
 
@@ -30,7 +30,9 @@ export function paymentDto(p: PaymentRow, simulated = false): PaymentDto {
     amount: p.amountCents / 100,
     method: p.method as PaymentDto["method"],
     instructions: status === "pending" ? p.instructions : null,
-    redirectUrl: status === "pending" && p.method === "card" ? p.browserUrl : null,
+    redirectUrl: status === "pending" && isRedirect(p.method) ? p.browserUrl : null,
+    authCode: status === "pending" && p.method === "innbucks" ? p.authCode : null,
+    authExpires: status === "pending" && p.method === "innbucks" ? p.authExpires : null,
     message:
       status === "failed" ? "The payment didn't go through. You haven't been charged." : status === "cancelled" ? "The payment was cancelled. You haven't been charged." : null,
     simulated,
@@ -45,18 +47,24 @@ const newReference = () => {
 };
 
 /** Customer-safe wording for a Paynow refusal. The real reason is kept for the admin. */
-const friendly = (raw: string) =>
-  /insufficient|balance|funds/i.test(raw) ? "That wallet doesn't have enough money for this payment." : "We couldn't start that payment. Check the number and try again.";
+const friendly = (raw: string) => {
+  if (/insufficient|balance|funds/i.test(raw)) return "That wallet doesn't have enough money for this payment.";
+  // A Paynow integration starts in "test mode": it only accepts Paynow's own test numbers. Developers are told so on screen; customers never see this.
+  if (/test mode|test case/i.test(raw) && process.env.NODE_ENV !== "production") {
+    return "Your Paynow account is still in test mode, so it only accepts Paynow's test numbers: 0771111111 (pays), 0772222222 (pays after about 30 seconds), 0773333333 (cancelled), 0774444444 (not enough money). Real numbers work once you switch the integration to Live in your Paynow dashboard.";
+  }
+  return "We couldn't start that payment. Check the number and try again.";
+};
 
 /** Begins a payment: records it, asks Paynow to take the money, and returns what the customer should see next. */
 export async function startPayment(userId: string, input: { amountCents: number; method: PayMethod; phone: string | null }): Promise<PaymentDto> {
   const { amountCents, method } = input;
   if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 20_000) throw fail("bad_amount", "Enter an amount from $1 to $200.");
   let phone: string | null = null;
-  if (method !== "card") {
+  if (!isRedirect(method)) {
     const raw = input.phone ?? "";
     if (method === "ecocash" && !isEcocash(raw)) throw fail("bad_phone", "Enter a valid EcoCash number (077 or 078).");
-    if (method === "onemoney" && !isOnemoney(raw)) throw fail("bad_phone", "Enter a valid OneMoney number (071).");
+    if (method === "innbucks" && !isZwMobile(raw)) throw fail("bad_phone", "Enter the mobile number linked to your InnBucks wallet.");
     phone = normalizePhone(raw);
   }
   const cfg = paynowConfig(); // refuses early (503) if payments aren't set up
@@ -75,7 +83,7 @@ export async function startPayment(userId: string, input: { amountCents: number;
   }
   const updated = await db.payment.update({
     where: { id: row.id },
-    data: { pollUrl: r.pollUrl, browserUrl: r.browserUrl, instructions: r.instructions, paynowReference: r.paynowReference, paynowStatus: r.status },
+    data: { pollUrl: r.pollUrl, browserUrl: r.browserUrl, instructions: r.instructions, authCode: r.authCode, authExpires: r.authExpires, paynowReference: r.paynowReference, paynowStatus: r.status },
   });
   return paymentDto(updated, cfg.mode === "simulated");
 }

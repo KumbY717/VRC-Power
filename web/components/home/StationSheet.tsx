@@ -3,7 +3,7 @@
 import { Navigation, Route } from "lucide-react";
 import Sheet from "@/components/shared/Sheet";
 import { cn } from "@/lib/cn";
-import { directionsUrl, formatDistance, walkMinutes } from "@/lib/geo";
+import { formatDistance, isPlaceholder, walkMinutes } from "@/lib/geo";
 import { RULES, Station, avgCharge, money, readyCount } from "@/lib/mock";
 
 function Slot({ charge }: { charge: number | null }) {
@@ -32,12 +32,14 @@ export default function StationSheet({
   onClose,
   onRent,
   onBuy,
+  onDirections,
 }: {
   station: Station;
   balance: number;
   onClose: () => void;
   onRent: (s: Station) => void;
   onBuy: (s: Station) => void;
+  onDirections: (s: Station) => void;
 }) {
   const live = station.status === "online";
   const ready = readyCount(station);
@@ -113,14 +115,17 @@ export default function StationSheet({
           Buy {money(RULES.outrightPrice)}
         </button>
       </div>
-      <a
-        href={directionsUrl(station)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-2 flex items-center justify-center gap-2 rounded-full border border-line px-4 py-3 text-sm font-bold hover:border-lime"
-      >
-        <Route size={16} /> Directions
-      </a>
+      {isPlaceholder(station) ? (
+        // the station's real position hasn't been set yet, so a route to it would lead to the wrong place
+        <p className="mt-2 text-center text-xs text-muted">Directions will be available once this station&apos;s position is set.</p>
+      ) : (
+        <button
+          onClick={() => onDirections(station)}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line px-4 py-3 text-sm font-bold hover:border-lime"
+        >
+          <Route size={16} /> Directions
+        </button>
+      )}
       {live && !enough && (
         <p className="mt-2 text-xs text-warn">
           You have {money(balance)}. Renting needs at least {RULES.minBalance} credits.

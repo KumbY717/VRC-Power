@@ -16,10 +16,13 @@ model User {
   role               String // "customer" | "agent" | "admin"
   status             String    @default("active") // "active" | "suspended"
   name               String
-  phone              String?   @unique // 0771234567 (customers and agents)
-  email              String?   @unique // admins log in with this
+  phone              String?   @unique // 0771234567. Optional for customers (added later in Settings); agents get theirs from the admin
+  email              String?   @unique // customers and admins log in with this; sign-up codes are emailed here
   passwordHash       String
   mustChangePassword Boolean   @default(false)
+  googleId           String?   @unique // set when the customer signs in with Google
+  pictureUrl         String? // their Google profile photo (a googleusercontent.com address)
+  avatarVer          Int       @default(0) // above 0 = they uploaded their own photo (stored in Avatar); grows with each upload, negative once removed
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   lastLoginAt        DateTime?
@@ -29,8 +32,18 @@ model User {
   ledger             LedgerEntry[]
   rentals            Rental[]
   agentProfile       AgentProfile?
+  avatar             Avatar?
 
   @@index([role])
+}
+
+// A profile photo the person uploaded (already shrunk to a small JPEG in their browser). Kept apart from User
+// so the picture isn't loaded on every request.
+model Avatar {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data      Bytes
+  updatedAt DateTime @updatedAt
 }
 
 // A logged-in browser. The cookie holds a random token; only its SHA-256 is stored here,
@@ -49,11 +62,11 @@ model Session {
   @@index([expiresAt])
 }
 
-// One SMS code check (sign up, or password reset). The id is a random secret the browser holds.
+// One email code check (sign up, or password reset). The id is a random secret the browser holds.
 model Challenge {
   id         String    @id
   purpose    String // "signup" | "reset"
-  phone      String
+  email      String // lower-case address the code was sent to
   codeHash   String // HMAC of the code, never the code itself
   attempts   Int       @default(0)
   payload    String? // signup: JSON with name, email and the already-hashed password
@@ -62,11 +75,11 @@ model Challenge {
   verifiedAt DateTime?
   usedAt     DateTime?
 
-  @@index([phone, purpose])
+  @@index([email, purpose])
   @@index([expiresAt])
 }
 
-// Counters for login attempts, SMS sends and so on. Lives in the database so limits hold
+// Counters for login attempts, email sends and so on. Lives in the database so limits hold
 // across server restarts and multiple server instances.
 model RateLimit {
   key     String   @id
@@ -289,14 +302,16 @@ model Payment {
   id              String    @id @default(cuid())
   reference       String    @unique // our reference, sent to Paynow
   userId          String
-  method          String // "ecocash" | "onemoney" | "card"
-  phone           String? // the wallet being charged (mobile money only)
+  method          String // "ecocash" | "innbucks" | "paygo" (older rows may say "onemoney" or "card")
+  phone           String? // the wallet being charged (EcoCash and InnBucks)
   amountCents     Int
   status          String    @default("pending") // "pending" | "paid" | "failed" | "cancelled"
   paynowStatus    String    @default("") // the last status text Paynow gave us
   paynowReference String?
   pollUrl         String?
-  browserUrl      String? // where a card payer is sent
+  browserUrl      String? // where a PayGo (or card) payer is sent: Paynow's own page
+  authCode        String? // InnBucks: the code the payer enters or scans in the InnBucks app
+  authExpires     String? // InnBucks: when that code stops working, as Paynow wrote it
   instructions    String?
   error           String? // for the admin; never shown to customers as-is
   flag            String? // set when a person needs to look at it

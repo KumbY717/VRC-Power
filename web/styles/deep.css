@@ -1,0 +1,143 @@
+/* ==========================================================================
+   "Deep" style (Account > Settings > Style). "Joy" is the default look in globals.css.
+   Deep changes COLOURS and SHADING only: same layout, same shapes, same fonts.
+   It works by re-pointing the colour tokens and adding soft gradients, so every screen follows.
+   Everything is scoped to html[data-style="deep"], so Joy is untouched when this style is off.
+   ========================================================================== */
+
+/* ---------- Deep, dark: ink-black with an emerald glow ---------- */
+html[data-style="deep"]:not([data-theme="light"]) {
+  color-scheme: dark;
+  --bg: #04070a;
+  --surface: #101a1e;
+  --raised: #1d2b31;
+  --line: #42565f;
+  --fg: #f2f7f5;
+  --muted: #a3b4af;
+  --lime: #3df28a;
+  --lime-text: #4df59a;
+  --ink: #02110a;
+  --warn: #ffb84d;
+  --warn-text: #ffb84d;
+  --bad: #ff7b86;
+  --bad-text: #ff7b86;
+  --sky: #6cc0ff;
+  --violet: #a99bff;
+  --sun: #ffd76a;
+  --focus: #4df59a;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 38px -14px rgba(0, 0, 0, 0.9);
+
+  --glow: rgba(61, 242, 138, 0.5);
+  --accent-grad: linear-gradient(135deg, #8dffb4 0%, #3df28a 42%, #17c9a3 100%);
+  --text-grad: linear-gradient(90deg, #9dffc0 0%, #3df28a 45%, #3cc8ff 100%);
+  --surface-art: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 55%);
+  --bg-art: radial-gradient(70rem 34rem at 50% -14rem, rgba(40, 230, 130, 0.17), transparent 70%),
+    radial-gradient(46rem 30rem at 105% 108%, rgba(60, 140, 255, 0.13), transparent 70%),
+    radial-gradient(34rem 26rem at -10% 72%, rgba(150, 110, 255, 0.09), transparent 70%);
+
+  --map-bg: #060b0e;
+  --map-block: #0e171b;
+  --map-road: #1f2f34;
+  --map-line: #4f6e6b;
+  --map-park: #0a3322;
+  --map-tree: #0f4a31;
+  --map-water: #0a2f4a;
+  --map-text: #88a29c;
+}
+
+/* ---------- Deep, light: clean cool white with a mint glow ---------- */
+html[data-style="deep"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #e4ebee;
+  --surface: #ffffff;
+  --raised: #d5e0e5;
+  --line: #8aa0aa;
+  --fg: #08130f;
+  --muted: #44575a;
+  --lime: #22d67f;
+  --lime-text: #05703f;
+  --ink: #031209;
+  --warn: #f2a516;
+  --warn-text: #8a5200;
+  --bad: #e5484d;
+  --bad-text: #b42323;
+  --sky: #2f8fe0;
+  --violet: #7a63e8;
+  --sun: #f5c542;
+  --focus: #05703f;
+  --shadow: 0 0 0 1px rgba(10, 40, 50, 0.07), 0 1px 2px rgba(10, 40, 50, 0.07),
+    0 16px 32px -12px rgba(10, 50, 60, 0.24);
+
+  --glow: rgba(34, 214, 127, 0.4);
+  --accent-grad: linear-gradient(135deg, #6af3ac 0%, #22d67f 45%, #10b99a 100%);
+  --text-grad: linear-gradient(90deg, #0a9c58 0%, #0b8f7a 55%, #1470c4 100%);
+  --surface-art: linear-gradient(180deg, #ffffff, #f4f8fa);
+  --bg-art: radial-gradient(60rem 30rem at 50% -12rem, rgba(34, 214, 127, 0.22), transparent 70%),
+    radial-gradient(42rem 28rem at 105% 106%, rgba(80, 150, 255, 0.16), transparent 70%),
+    radial-gradient(30rem 24rem at -10% 70%, rgba(150, 120, 255, 0.1), transparent 70%);
+
+  --map-bg: #e1e9ed;
+  --map-block: #d2dde3;
+  --map-road: #ffffff;
+  --map-line: #a3b7c0;
+  --map-park: #bfe6cf;
+  --map-tree: #98d4b2;
+  --map-water: #b0d5ec;
+  --map-text: #566b73;
+}
+
+/* ---------- High contrast (Account > Settings) ---------- */
+html[data-style="deep"][data-contrast="high"]:not([data-theme="light"]) {
+  --line: #7a9890;
+  --muted: #d3dfdb;
+  --raised: #24373d;
+  --map-line: #8aaaa3;
+}
+html[data-style="deep"][data-theme="light"][data-contrast="high"] {
+  --line: #4d636c;
+  --muted: #243538;
+  --raised: #c9d7dd;
+  --map-line: #6c8791;
+}
+
+/* ---------- Shading ---------- */
+/* page background: a soft glow instead of a flat fill */
+html[data-style="deep"] .bg-bg {
+  background-image: var(--bg-art);
+  background-attachment: fixed;
+}
+/* cards get a gentle sheen at the top edge */
+html[data-style="deep"] .bg-surface {
+  background-image: var(--surface-art);
+}
+/* every lime fill becomes a mint-to-teal gradient with a light top edge */
+html[data-style="deep"] .bg-lime {
+  background-image: var(--accent-grad);
+}
+html[data-style="deep"] .bg-lime:not(.shadow-card):not([class*="shadow-["]) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+/* big lime cards and buttons that already have a card shadow keep it, and add a soft glow */
+html[data-style="deep"] .bg-lime.shadow-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), var(--shadow), 0 12px 32px -12px var(--glow);
+}
+
+/* lime text sitting on a dark (ink) button stays bright */
+html[data-style="deep"] .bg-ink.text-lime,
+html[data-style="deep"] .bg-ink .text-lime {
+  color: var(--lime);
+}
+
+/* big headline words in lime fade from mint to cyan */
+html[data-style="deep"] :is(h1, h2) .text-lime {
+  background-image: var(--text-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+html[data-style="deep"] ::selection {
+  background: color-mix(in srgb, var(--lime) 35%, transparent);
+}

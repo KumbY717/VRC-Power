@@ -8,15 +8,17 @@ import { useAccount } from "@/lib/account";
 import { callApi } from "@/lib/api";
 import { DEMO_ACCOUNTS, Role, SHOW_DEMO, Session, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { isEmail, isZwMobile, maskNumber, passwordScore } from "@/lib/validate";
+import { isEmail, isZwMobile, maskEmail, passwordScore } from "@/lib/validate";
 import OtpInput from "./OtpInput";
 import PasswordField, { inputCls } from "./PasswordField";
 
-type View = "login" | "signup" | "otp" | "forgot" | "reset" | "reset-done" | "apply" | "apply-done";
-// challengeId is the secret handle for the SMS code check. devCode only exists in development.
+type View = "login" | "signup" | "otp" | "forgot" | "reset" | "reset-done" | "apply" | "apply-done" | "gloading";
+// challengeId is the secret handle for the emailed-code check. devCode only exists in development.
 type Pending =
-  | { kind: "signup"; id: string; name: string; email: string; password: string; challengeId: string; devCode?: string }
-  | { kind: "reset"; id: string; challengeId: string; devCode?: string };
+  | { kind: "signup"; id: string; name: string; password: string; challengeId: string; devCode?: string }
+  | { kind: "reset"; id: string; challengeId: string; devCode?: string }
+  // Google sign-in: the code check lives in an httpOnly cookie, so there is no challengeId here
+  | { kind: "google"; id: string; challengeId: string; devCode?: string };
 
 function useCountdown() {
   const [until, setUntil] = useState(0);
@@ -73,6 +75,34 @@ function Frame({
   );
 }
 
+/** The standard "Continue with Google" button. A normal link, because the whole page goes to Google and comes back signed in. */
+function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
+  return (
+    <a
+      href="/api/auth/google/start"
+      className="flex w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white py-3.5 text-base font-semibold text-[#1f1f1f] hover:bg-[#f2f2f2]"
+    >
+      <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+      </svg>
+      {label}
+    </a>
+  );
+}
+
+function OrDivider({ text = "or" }: { text?: string }) {
+  return (
+    <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted" role="separator">
+      <span className="h-px flex-1 bg-line" />
+      {text}
+      <span className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
+
 function Field({ label, error, optional, children }: { label: string; error?: string; optional?: boolean; children: React.ReactNode }) {
   return (
     <label className="block text-sm font-semibold">
@@ -96,10 +126,12 @@ function LoginView({
   go,
   onAuthed,
   onBack,
+  notice,
 }: {
   go: (v: View) => void;
   onAuthed: (s: Session) => void;
   onBack: () => void;
+  notice?: string | null;
 }) {
   const auth = useAuth();
   const [role, setRole] = useState<Role>("customer");
@@ -110,13 +142,15 @@ function LoginView({
   const [demo, setDemo] = useState(false);
   const lock = useCountdown();
 
-  const isAdmin = role === "admin";
+  // customers and admins log in with their email; agents (whose accounts our team sets up) can use phone or email
+  const isAgent = role === "agent";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (lock.left > 0 || busy) return;
     const errs: typeof errors = {};
-    if (isAdmin ? !isEmail(id) : !isZwMobile(id)) errs.id = isAdmin ? "Enter your email address." : "Enter a Zimbabwe mobile number, e.g. 077 123 4567.";
+    if (isAgent ? !isEmail(id) && !isZwMobile(id) : !isEmail(id))
+      errs.id = isAgent ? "Enter your phone number or email address." : "Enter your email address.";
     if (!pw) errs.pw = "Enter your password.";
     setErrors(errs);
     if (errs.id || errs.pw) return;
@@ -136,6 +170,11 @@ function LoginView({
       onBack={onBack}
       mood={errors.form ? "sleepy" : "happy"}
     >
+      {notice && (
+        <p className="rounded-2xl bg-warn/15 p-3 text-sm font-semibold text-warn" role="alert">
+          {notice}
+        </p>
+      )}
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div role="radiogroup" aria-label="I am a" className="grid grid-cols-3 gap-1 rounded-full bg-raised p-1 text-sm font-bold">
           {(["customer", "agent", "admin"] as const).map((r) => (
@@ -156,13 +195,14 @@ function LoginView({
           ))}
         </div>
 
-        <Field label={isAdmin ? "Email" : "Phone number"} error={errors.id}>
+        <Field label={isAgent ? "Phone or email" : "Email"} error={errors.id}>
           <input
             value={id}
             onChange={(e) => setId(e.target.value)}
-            inputMode={isAdmin ? "email" : "tel"}
-            autoComplete={isAdmin ? "email" : "tel"}
-            placeholder={isAdmin ? "you@example.com" : "077 123 4567"}
+            inputMode={isAgent ? "text" : "email"}
+            autoComplete={isAgent ? "username" : "email"}
+            autoCapitalize="none"
+            placeholder={isAgent ? "077 123 4567 or you@example.com" : "you@example.com"}
             className={cn(inputCls, errors.id && "border-bad")}
           />
         </Field>
@@ -182,14 +222,22 @@ function LoginView({
         <button type="submit" disabled={busy || lock.left > 0} className={primary}>
           {busy ? "Checking…" : "Log in"}
         </button>
-        {role !== "admin" && (
+        {role === "customer" && (
           <p className="text-center text-sm">
             <button type="button" onClick={() => go("forgot")} className={linkBtn}>
               Forgot password?
             </button>
           </p>
         )}
+        {isAgent && <p className="text-center text-sm text-muted">Forgot your password? Ask the VRC team to reset it.</p>}
       </form>
+
+      {role === "customer" && (
+        <>
+          <OrDivider />
+          <GoogleButton />
+        </>
+      )}
 
       {role === "customer" && (
         <p className="text-center text-sm text-muted">
@@ -228,11 +276,10 @@ function SignupView({
   onLogin,
 }: {
   onBack: () => void;
-  onSubmit: (p: { name: string; phone: string; email: string; password: string }) => Promise<string | null>;
+  onSubmit: (p: { name: string; email: string; password: string }) => Promise<string | null>;
   onLogin: () => void;
 }) {
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -245,8 +292,7 @@ function SignupView({
     if (busy) return;
     const er: Record<string, string> = {};
     if (name.trim().length < 2) er.name = "Enter your name.";
-    if (!isZwMobile(phone)) er.phone = "Enter a Zimbabwe mobile number, e.g. 077 123 4567.";
-    if (email.trim() && !isEmail(email)) er.email = "That email doesn't look right.";
+    if (!isEmail(email)) er.email = "Enter a valid email address. We'll send a code there.";
     if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw) || passwordScore(pw) < 2)
       er.pw = "Use 8+ characters with letters and numbers.";
     if (pw !== pw2) er.pw2 = "The passwords don't match.";
@@ -254,22 +300,21 @@ function SignupView({
     setErrors(er);
     if (Object.keys(er).length) return;
     setBusy(true);
-    const problem = await onSubmit({ name: name.trim(), phone, email: email.trim(), password: pw });
+    const problem = await onSubmit({ name: name.trim(), email: email.trim(), password: pw });
     setBusy(false);
     if (problem) setErrors({ form: problem });
   }
 
   return (
-    <Frame title="Create your account" subtitle="Takes a minute. We'll text you a code to confirm your number." onBack={onBack}>
+    <Frame title="Create your account" subtitle="Takes a minute. We'll email you a code to confirm your address." onBack={onBack}>
+      <GoogleButton label="Sign up with Google" />
+      <OrDivider text="or use your email" />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Name" error={errors.name}>
           <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={cn(inputCls, errors.name && "border-bad")} />
         </Field>
-        <Field label="Phone number" error={errors.phone}>
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="077 123 4567" className={cn(inputCls, errors.phone && "border-bad")} />
-        </Field>
-        <Field label="Email" optional error={errors.email}>
-          <input value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email" className={cn(inputCls, errors.email && "border-bad")} />
+        <Field label="Email" error={errors.email}>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email" autoCapitalize="none" placeholder="you@example.com" className={cn(inputCls, errors.email && "border-bad")} />
         </Field>
         <PasswordField label="Password" value={pw} onChange={setPw} autoComplete="new-password" meter error={errors.pw} />
         <PasswordField label="Repeat password" value={pw2} onChange={setPw2} autoComplete="new-password" error={errors.pw2} />
@@ -287,7 +332,7 @@ function SignupView({
             {errors.form}
           </p>
         )}
-        <button type="submit" disabled={busy} className={primary}>{busy ? "Sending code…" : "Continue"}</button>
+        <button type="submit" disabled={busy} className={primary}>{busy ? "Sending code…" : "Email me a code"}</button>
       </form>
       <p className="text-center text-sm text-muted">
         Already have an account? <button onClick={onLogin} className={linkBtn}>Log in</button>
@@ -341,7 +386,7 @@ function OtpView({
   return (
     <Frame
       title="Enter your code"
-      subtitle={`We sent a 6-digit code to ${maskNumber(pending.id)}.`}
+      subtitle={`${pending.kind === "google" ? "To finish signing in with Google, we " : "We "}emailed a 6-digit code to ${maskEmail(pending.id)}. Check your spam folder if you don't see it.`}
       onBack={onBack}
       mood={error ? "sleepy" : "happy"}
     >
@@ -369,24 +414,24 @@ function OtpView({
 }
 
 /* ---------------------------------------------------------------- forgot / reset */
-function ForgotView({ onBack, onSubmit }: { onBack: () => void; onSubmit: (phone: string) => Promise<string | null> }) {
-  const [phone, setPhone] = useState("");
+function ForgotView({ onBack, onSubmit }: { onBack: () => void; onSubmit: (email: string) => Promise<string | null> }) {
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!isZwMobile(phone)) return setError("Enter a Zimbabwe mobile number, e.g. 077 123 4567.");
+    if (!isEmail(email)) return setError("Enter the email address you signed up with.");
     setBusy(true);
-    const problem = await onSubmit(phone);
+    const problem = await onSubmit(email.trim());
     setBusy(false);
     if (problem) setError(problem);
   }
   return (
-    <Frame title="Forgot password?" subtitle="Enter your phone number. If there's an account, we'll text you a code." onBack={onBack}>
+    <Frame title="Forgot password?" subtitle="Enter your email address. If there's an account, we'll email you a code." onBack={onBack}>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Phone number" error={error}>
-          <input value={phone} onChange={(e) => { setPhone(e.target.value); setError(""); }} inputMode="tel" autoComplete="tel" placeholder="077 123 4567" className={cn(inputCls, error && "border-bad")} />
+        <Field label="Email" error={error}>
+          <input value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} inputMode="email" autoComplete="email" autoCapitalize="none" placeholder="you@example.com" className={cn(inputCls, error && "border-bad")} />
         </Field>
         <button type="submit" disabled={busy} className={primary}>{busy ? "Sending…" : "Send code"}</button>
       </form>
@@ -485,24 +530,54 @@ export default function AuthFlow({
   start,
   onExit,
   onAuthed,
+  notice,
 }: {
-  start: "login" | "signup" | "apply";
+  start: "login" | "signup" | "apply" | "google-verify";
   onExit: () => void;
   onAuthed: () => void;
+  /** a message to show on the login screen, e.g. when Google sign-in didn't work */
+  notice?: string | null;
 }) {
   const auth = useAuth();
   const account = useAccount();
-  const [view, setView] = useState<View>(start);
+  const [view, setView] = useState<View>(start === "google-verify" ? "gloading" : start);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+
+  // back from Google with a code waiting: ask the server which address it was sent to, then show the code screen
+  useEffect(() => {
+    if (start !== "google-verify") return;
+    let alive = true;
+    callApi<{ email: string; devCode?: string }>("/api/auth/google/pending").then((r) => {
+      if (!alive) return;
+      if (r.ok) {
+        setPending({ kind: "google", id: r.data.email, challengeId: "", devCode: r.data.devCode });
+        setView("otp");
+      } else {
+        setLocalNotice("That Google sign-in expired. Please try again.");
+        setView("login");
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [start]);
 
   /** Signed in: copy who they are into this device's profile screen, then let the app take over. */
   function finish(session: Session) {
-    account.updateProfile({ name: session.name, phone: session.phone ?? "", email: session.email ?? "" });
+    account.updateProfile({ name: session.name, phone: session.phone ?? "", email: session.email ?? "", photo: session.picture ?? "" });
     auth.adopt(session);
     onAuthed();
   }
 
-  if (view === "login") return <LoginView go={setView} onAuthed={finish} onBack={onExit} />;
+  if (view === "gloading")
+    return (
+      <div className="absolute inset-0 grid place-items-center">
+        <Mascot size={72} />
+      </div>
+    );
+
+  if (view === "login") return <LoginView go={setView} onAuthed={finish} onBack={onExit} notice={localNotice ?? notice} />;
 
   if (view === "signup")
     return (
@@ -512,7 +587,7 @@ export default function AuthFlow({
         onSubmit={async (p) => {
           const r = await auth.startSignup(p);
           if (!r.ok) return r.message;
-          setPending({ kind: "signup", id: p.phone, name: p.name, email: p.email, password: p.password, challengeId: r.challengeId, devCode: r.devCode });
+          setPending({ kind: "signup", id: p.email, name: p.name, password: p.password, challengeId: r.challengeId, devCode: r.devCode });
           setView("otp");
           return null;
         }}
@@ -523,8 +598,14 @@ export default function AuthFlow({
     return (
       <OtpView
         pending={pending}
-        onBack={() => setView(pending.kind === "signup" ? "signup" : "forgot")}
+        onBack={() => setView(pending.kind === "signup" ? "signup" : pending.kind === "google" ? "login" : "forgot")}
         onVerify={async (code) => {
+          if (pending.kind === "google") {
+            const g = await callApi<{ session: Session }>("/api/auth/google/verify", { code });
+            if (!g.ok) return { ok: false, message: g.message, triesLeft: g.triesLeft, fatal: g.code === "expired" || g.code === "too_many" };
+            finish(g.data.session);
+            return { ok: true };
+          }
           const r = await auth.verifyOtp(pending.challengeId, code);
           if (!r.ok) return { ok: false, message: r.message, triesLeft: r.triesLeft, fatal: r.code === "expired" || r.code === "too_many" };
           if (pending.kind === "signup") {
@@ -533,8 +614,14 @@ export default function AuthFlow({
           return { ok: true };
         }}
         onResend={async () => {
+          if (pending.kind === "google") {
+            const g = await callApi<{ devCode?: string }>("/api/auth/google/resend", {});
+            if (!g.ok) return g.message;
+            setPending({ ...pending, devCode: g.data.devCode });
+            return null;
+          }
           const r = pending.kind === "signup"
-            ? await auth.startSignup({ name: pending.name, phone: pending.id, email: pending.email, password: pending.password })
+            ? await auth.startSignup({ name: pending.name, email: pending.id, password: pending.password })
             : await auth.startReset(pending.id);
           if (!r.ok) return r.message;
           setPending({ ...pending, challengeId: r.challengeId, devCode: r.devCode });
@@ -547,10 +634,10 @@ export default function AuthFlow({
     return (
       <ForgotView
         onBack={() => setView("login")}
-        onSubmit={async (phone) => {
-          const r = await auth.startReset(phone);
+        onSubmit={async (email) => {
+          const r = await auth.startReset(email);
           if (!r.ok) return r.message;
-          setPending({ kind: "reset", id: phone, challengeId: r.challengeId, devCode: r.devCode });
+          setPending({ kind: "reset", id: email, challengeId: r.challengeId, devCode: r.devCode });
           setView("otp");
           return null;
         }}

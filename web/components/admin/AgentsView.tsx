@@ -36,11 +36,11 @@ function StationPicker({ value, onChange }: { value: string[]; onChange: (v: str
 }
 
 /** Shown once, right after an agent is created. The password is never stored in readable form. */
-function NewAgentDone({ name, phone, password, onClose }: { name: string; phone: string; password: string; onClose: () => void }) {
+function NewAgentDone({ name, phone, password, intro, onClose }: { name: string; phone: string; password: string; intro?: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="space-y-4">
-      <p className="rounded-2xl bg-lime/15 p-4 text-sm font-semibold text-lime">{name} is set up. Give them these login details now.</p>
+      <p className="rounded-2xl bg-lime/15 p-4 text-sm font-semibold text-lime">{intro ?? `${name} is set up. Give them these login details now.`}</p>
       <div className="space-y-2 rounded-3xl border border-line bg-surface p-5 text-sm">
         <div className="flex justify-between"><span className="text-muted">Phone number</span><span className="font-mono font-bold">{phone}</span></div>
         <div className="flex items-center justify-between gap-3">
@@ -49,7 +49,7 @@ function NewAgentDone({ name, phone, password, onClose }: { name: string; phone:
         </div>
       </div>
       <p className="text-sm text-muted">
-        This password is shown <span className="font-bold text-fg">only this once</span> and can&apos;t be looked up later. If it is lost, the agent can use &ldquo;Forgot password&rdquo; on the login screen to set a new one by SMS code.
+        This password is shown <span className="font-bold text-fg">only this once</span> and can&apos;t be looked up later. If it is lost, open the agent here and use &ldquo;Reset password&rdquo; to make a new one. The agent is asked to choose their own password at first login.
       </p>
       <div className="flex gap-2">
         <button
@@ -123,7 +123,7 @@ function AddAgent({ onClose, onToast }: { onClose: () => void; onToast: (m: stri
 }
 
 function AgentDrawer({ agent, onClose, onToast }: { agent: AdminAgentDto; onClose: () => void; onToast: (m: string) => void }) {
-  const { rules, changeFloat, payAgent, setAgentActive, updateAgentProfile } = useAdmin();
+  const { rules, changeFloat, payAgent, setAgentActive, updateAgentProfile, resetAgentPassword } = useAdmin();
   const [amount, setAmount] = useState("100");
   const [note, setNote] = useState("");
   const [payAmount, setPayAmount] = useState(agent.owed > 0 ? agent.owed.toFixed(2) : "");
@@ -134,6 +134,8 @@ function AgentDrawer({ agent, onClose, onToast }: { agent: AdminAgentDto; onClos
   const [error, setError] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [newPassword, setNewPassword] = useState<string | null>(null);
   const setErr = (k: string, v: string) => setError((e) => ({ ...e, [k]: v }));
 
   async function run(key: string, fn: () => Promise<{ ok: true } | { ok: false; reason: string }>, done: string) {
@@ -242,6 +244,31 @@ function AgentDrawer({ agent, onClose, onToast }: { agent: AdminAgentDto; onClos
       <button onClick={() => setConfirm(true)} className={agent.active ? "w-full rounded-full border-2 border-bad py-3 font-bold text-bad" : cn(btnGhost, "w-full")}>
         {agent.active ? "Suspend agent" : "Reactivate agent"}
       </button>
+
+      <button onClick={() => setConfirmReset(true)} className={cn(btnGhost, "w-full")}>
+        Reset password
+      </button>
+
+      {confirmReset && (
+        <ConfirmModal
+          title={`Reset ${agent.name}'s password?`}
+          body="They are signed out everywhere and get a new one-time password. You will see it once, so pass it to them in person or by a trusted message."
+          confirmLabel="Reset password"
+          needReason
+          onClose={() => setConfirmReset(false)}
+          onConfirm={async (reason) => {
+            const res = await resetAgentPassword(agent.id, reason);
+            if (!res.ok) return res.reason;
+            setNewPassword(res.tempPassword);
+          }}
+        />
+      )}
+
+      {newPassword && (
+        <Drawer title="New password" onClose={() => setNewPassword(null)}>
+          <NewAgentDone name={agent.name} phone={agent.phone} password={newPassword} intro={`${agent.name}'s password was reset. Give them these login details now.`} onClose={() => setNewPassword(null)} />
+        </Drawer>
+      )}
 
       {confirm && (
         <ConfirmModal

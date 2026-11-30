@@ -9,6 +9,8 @@ export type PublicUser = {
   name: string;
   phone: string | null;
   email: string | null;
+  /** The person's own uploaded photo (/api/avatar), else their Google photo, else null */
+  picture: string | null;
   mustChangePassword: boolean;
 };
 export type AuthedSession = { sessionId: string; user: PublicUser };
@@ -22,12 +24,13 @@ const DAY = 86_400_000;
 const TTL: Record<Role, number> = { customer: 30 * DAY, agent: 14 * DAY, admin: 12 * 3_600_000 };
 const ADMIN_IDLE_MS = 60 * 60_000; // admins are signed out after an hour of no activity
 
-export const toPublicUser = (u: { id: string; role: string; name: string; phone: string | null; email: string | null; mustChangePassword: boolean }): PublicUser => ({
+export const toPublicUser = (u: { id: string; role: string; name: string; phone: string | null; email: string | null; mustChangePassword: boolean; pictureUrl?: string | null; avatarVer?: number }): PublicUser => ({
   id: u.id,
   role: u.role as Role,
   name: u.name,
   phone: u.phone,
   email: u.email,
+  picture: u.avatarVer && u.avatarVer > 0 ? `/api/avatar?v=${u.avatarVer}` : (u.pictureUrl ?? null),
   mustChangePassword: u.mustChangePassword,
 });
 

@@ -4,7 +4,7 @@ import { db } from "@/lib/server/db";
 import { ApiError, bad, clientIp, json, oneOf, readJson, route, str, tooMany } from "@/lib/server/http";
 import { blockedFor, clearLimit, consume, enforce } from "@/lib/server/rateLimit";
 import { createSession, sessionCookie, toPublicUser } from "@/lib/server/session";
-import { normalizePhone } from "@/lib/validate";
+import { normalizeEmail, normalizePhone } from "@/lib/validate";
 
 const MIN = 60_000;
 const MAX_FAILS = 5;
@@ -16,7 +16,9 @@ export const POST = route(async (req) => {
   const password = str(body.password, 1, 128, { trim: false });
   if (!role || !rawId || password === null) throw bad("Enter your details.");
 
-  const id = role === "admin" ? rawId.toLowerCase() : normalizePhone(rawId);
+  // Customers and admins log in with their email. Agents (whose accounts the team sets up) may use their phone number too.
+  const byEmail = rawId.includes("@");
+  const id = byEmail ? normalizeEmail(rawId) : normalizePhone(rawId);
   const ip = clientIp(req);
 
   // 1. Limits come first, so a blocked client costs us almost nothing.
@@ -26,7 +28,11 @@ export const POST = route(async (req) => {
   if (wait) throw tooMany(wait);
 
   // 2. Look the account up and always do the same amount of work, whether or not it exists.
-  const user = await db.user.findUnique({ where: role === "admin" ? { email: id } : { phone: id } });
+  const user = byEmail
+    ? await db.user.findUnique({ where: { email: id } })
+    : role === "agent"
+      ? await db.user.findUnique({ where: { phone: id } })
+      : null;
   let passwordOk = false;
   if (user) passwordOk = await verifyPassword(password, user.passwordHash);
   else await verifyAgainstDummy(password);
@@ -35,7 +41,7 @@ export const POST = route(async (req) => {
     await consume(failKey, MAX_FAILS, 15 * MIN);
     await auditSafe({ actorId: user?.id ?? null, actorRole: role, action: "login_failed", target: id, ip });
     // One message for every kind of failure: never say which part was wrong.
-    throw new ApiError(401, "invalid", "That phone/email or password isn't right.");
+    throw new ApiError(401, "invalid", "That email or password isn't right.");
   }
 
   // 3. Success.

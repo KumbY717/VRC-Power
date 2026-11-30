@@ -26,6 +26,7 @@ export const DEFAULT_RULES: AdminRules = {
 type Ctx = AdminStateDto & {
   search: (q: string) => Promise<{ ok: true; customers: AdminCustomerDto[] } | { ok: false; reason: string }>;
   createAgent: (i: { name: string; phone: string; venue: string; event: string; stationIds: string[] }) => Promise<{ ok: true; tempPassword: string } | { ok: false; reason: string }>;
+  resetAgentPassword: (agentId: string, reason: string) => Promise<{ ok: true; tempPassword: string } | { ok: false; reason: string }>;
   updateAgentProfile: (agentId: string, i: { venue: string; event: string; stationIds: string[] }) => Promise<Result>;
   changeFloat: (agentId: string, mode: "add" | "take", amount: number, note: string) => Promise<Result>;
   setAgentActive: (agentId: string, active: boolean, reason: string) => Promise<Result>;
@@ -106,6 +107,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       },
       createAgent: async (i) => {
         const r = await act<{ tempPassword: string }>("/api/admin/agent/create", i);
+        return r.ok ? { ok: true, tempPassword: r.tempPassword } : r;
+      },
+      resetAgentPassword: async (agentId, reason) => {
+        const r = await act<{ tempPassword: string }>("/api/admin/agent/reset-password", { agentId, reason });
         return r.ok ? { ok: true, tempPassword: r.tempPassword } : r;
       },
       updateAgentProfile: (agentId, i) => simple("/api/admin/agent/profile", { agentId, ...i }),

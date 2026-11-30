@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banknote, CreditCard, Smartphone, X } from "lucide-react";
+import { Banknote, Copy, Smartphone, Wallet, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Confetti from "@/components/shared/Confetti";
 import Mascot from "@/components/shared/Mascot";
@@ -11,18 +11,21 @@ import type { PaymentDto } from "@/lib/appTypes";
 import { cn } from "@/lib/cn";
 import { RULES, money } from "@/lib/mock";
 import { useApp } from "@/lib/store";
-import { isEcocash, isOnemoney, maskNumber } from "@/lib/validate";
+import { isEcocash, isZwMobile, maskNumber } from "@/lib/validate";
 
 type Step = "amount" | "method" | "agent" | "pending" | "success" | "failed";
-type Kind = "ecocash" | "onemoney" | "card" | "agent";
+type Kind = "ecocash" | "innbucks" | "paygo" | "agent";
 
 const CHIPS = [5, 10, 15, 20, 30, 50];
 const LABEL: Record<Kind, string> = {
   ecocash: "EcoCash",
-  onemoney: "OneMoney",
-  card: "Visa / Mastercard",
+  innbucks: "InnBucks",
+  paygo: "PayGo",
   agent: "Cash with an agent",
 };
+/** EcoCash and InnBucks are charged to a mobile number; PayGo is finished on Paynow's own page. */
+const needsNumber = (k: Kind | null): k is "ecocash" | "innbucks" => k === "ecocash" || k === "innbucks";
+const onPaynowPage = (m: string | null | undefined) => m === "paygo" || m === "card";
 
 export default function TopUp({ onClose, resumeRef = null }: { onClose: () => void; resumeRef?: string | null }) {
   const { balance, accountCode, refresh } = useApp();
@@ -47,7 +50,7 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
   function choose(k: Kind) {
     setKind(k);
     setError("");
-    if (k === "ecocash" || k === "onemoney") {
+    if (needsNumber(k)) {
       setNumber(methods.find((m) => m.type === k)?.number ?? "");
     }
   }
@@ -57,16 +60,16 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
     if (!kind) return setError("Choose how you want to pay.");
     if (kind === "agent") return setStep("agent");
     if (kind === "ecocash" && !isEcocash(number)) return setError("Enter a valid EcoCash number (077 or 078).");
-    if (kind === "onemoney" && !isOnemoney(number)) return setError("Enter a valid OneMoney number (071).");
+    if (kind === "innbucks" && !isZwMobile(number)) return setError("Enter the mobile number linked to your InnBucks wallet.");
     setError("");
     setBusy(true);
-    const r = await callApi<{ payment: PaymentDto }>("/api/payments/start", { amount: typed, method: kind, phone: kind === "card" ? undefined : number });
+    const r = await callApi<{ payment: PaymentDto }>("/api/payments/start", { amount: typed, method: kind, phone: needsNumber(kind) ? number : undefined });
     setBusy(false);
     if (!r.ok) {
       setError(r.message);
       return;
     }
-    if ((kind === "ecocash" || kind === "onemoney") && save && !methods.some((m) => m.number === number.replace(/[\s-]/g, "") && m.type === kind)) {
+    if (needsNumber(kind) && save && !methods.some((m) => m.number === number.replace(/[\s-]/g, "") && m.type === kind)) {
       addMethod(kind, number);
     }
     const p = r.data.payment;
@@ -74,8 +77,8 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
     setRef(p.ref);
     setSlow(false);
     setStep("pending");
-    // card: Paynow's own page takes the card details. Only follow a link that is Paynow's (or our own test page).
-    if (p.method === "card" && p.redirectUrl && (p.redirectUrl.startsWith("https://") || p.redirectUrl.startsWith("/?paynow="))) {
+    // PayGo: Paynow's own page takes the payment. Only follow a link that is Paynow's (or our own test page).
+    if (onPaynowPage(p.method) && p.redirectUrl && (p.redirectUrl.startsWith("https://") || p.redirectUrl.startsWith("/?paynow="))) {
       window.location.href = p.redirectUrl;
     }
   }
@@ -119,6 +122,7 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
 
   const heading =
     step === "amount" ? "Top up credits" : step === "method" ? "Pay with" : step === "agent" ? "Pay cash" : step === "pending" ? "Approve payment" : step === "success" ? "Top-up complete" : "Payment failed";
+  const pendingKind = payment?.method ?? kind;
 
   return (
     <div className="anim-fade fixed inset-0 z-[56] flex flex-col bg-bg">
@@ -194,8 +198,8 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
               </p>
               {([
                 { k: "ecocash", icon: Smartphone, sub: "Pay with your Econet wallet" },
-                { k: "onemoney", icon: Smartphone, sub: "Pay with your NetOne wallet" },
-                { k: "card", icon: CreditCard, sub: "Entered securely on Paynow's page" },
+                { k: "innbucks", icon: Smartphone, sub: "Approve with a code in the InnBucks app" },
+                { k: "paygo", icon: Wallet, sub: "Finish securely on Paynow's page" },
                 { k: "agent", icon: Banknote, sub: "Hand cash to a VRC agent at an event" },
               ] as const).map(({ k, icon: Icon, sub }) => (
                 <div
@@ -215,15 +219,15 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
                       <span className="block text-sm text-muted">{sub}</span>
                     </span>
                   </button>
-                  {kind === k && (k === "ecocash" || k === "onemoney") && (
+                  {kind === k && (k === "ecocash" || k === "innbucks") && (
                     <div className="space-y-3 border-t border-line p-4">
                       <label className="block text-sm font-semibold">
-                        {LABEL[k]} number
+                        {k === "ecocash" ? "EcoCash number" : "InnBucks mobile number"}
                         <input
                           value={number}
                           onChange={(e) => setNumber(e.target.value)}
                           inputMode="tel"
-                          placeholder={k === "ecocash" ? "077 123 4567" : "071 123 4567"}
+                          placeholder="077 123 4567"
                           className="mt-1.5 w-full rounded-2xl border border-line bg-raised px-4 py-3 text-base outline-none focus:border-lime"
                         />
                       </label>
@@ -268,14 +272,38 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
             <div className="space-y-5 pt-6 text-center">
               <Mascot size={88} className="mx-auto" />
               <h3 className="font-heading text-2xl font-bold">
-                {(payment?.method ?? kind) === "card" ? "Complete payment on Paynow" : "Check your phone"}
+                {onPaynowPage(pendingKind) ? "Complete payment on Paynow" : pendingKind === "innbucks" ? "Approve in InnBucks" : "Check your phone"}
               </h3>
-              <p className="mx-auto max-w-sm text-sm text-muted">
-                {(payment?.method ?? kind) === "card"
-                  ? `Paynow's secure page takes your card details for ${payment ? money(value) : "this payment"}. If it didn't open, go back and try again.`
-                  : payment?.instructions ||
-                    `We sent a request for ${payment ? money(value) : "this payment"}${kind && number ? ` to ${maskNumber(number)}` : ""}. Enter your PIN on your phone to approve.`}
-              </p>
+
+              {pendingKind === "innbucks" && payment?.authCode ? (
+                <div className="mx-auto max-w-sm space-y-4">
+                  <p className="text-sm text-muted">
+                    Open the InnBucks app and pay with this code for {money(value)}.
+                  </p>
+                  <div className="mx-auto w-fit rounded-2xl bg-white p-3">
+                    <QRCodeSVG value={payment.authCode} size={148} level="M" bgColor="#ffffff" fgColor="#0b0d0a" />
+                  </div>
+                  <div className="flex items-center justify-center gap-3">
+                    <p className="font-mono text-3xl font-bold tracking-widest" aria-label="InnBucks code">{payment.authCode}</p>
+                    <button
+                      onClick={() => void navigator.clipboard?.writeText(payment.authCode ?? "").catch(() => {})}
+                      aria-label="Copy the code"
+                      className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface"
+                    >
+                      <Copy size={18} />
+                    </button>
+                  </div>
+                  {payment.authExpires && <p className="text-xs text-muted">Code expires {payment.authExpires}</p>}
+                </div>
+              ) : (
+                <p className="mx-auto max-w-sm text-sm text-muted">
+                  {onPaynowPage(pendingKind)
+                    ? `Paynow's secure page takes your payment for ${payment ? money(value) : "this payment"}. If it didn't open, go back and try again.`
+                    : payment?.instructions ||
+                      `We sent a request for ${payment ? money(value) : "this payment"}${needsNumber(kind) && number ? ` to ${maskNumber(number)}` : ""}. Enter your PIN on your phone to approve.`}
+                </p>
+              )}
+
               <div className="mx-auto h-2 w-56 overflow-hidden rounded-full bg-raised">
                 <div className="h-full w-1/3 rounded-full bg-lime" />
               </div>

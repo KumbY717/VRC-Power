@@ -1,6 +1,8 @@
 "use client";
 
-import { Home, QrCode, User } from "lucide-react";
+import { Home, QrCode } from "lucide-react";
+import Avatar from "@/components/shared/Avatar";
+import { profilePhoto, useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 
 export type Tab = "home" | "account";
@@ -45,6 +47,7 @@ export default function BottomBar({
   homeLabel?: string;
   HomeIcon?: React.ComponentType<{ size?: number }>;
 }) {
+  const { profile } = useAccount();
   return (
     <nav
       className="fixed left-1/2 z-50 w-[min(22rem,calc(100%-2rem))] -translate-x-1/2"
@@ -63,7 +66,10 @@ export default function BottomBar({
           <QrCode size={28} strokeWidth={2.2} />
         </button>
         <TabButton active={tab === "account"} label="Account" onClick={() => onTab("account")}>
-          <User size={22} />
+          {/* the person's own picture (uploaded, Google or cartoon); a lime ring shows when this tab is open */}
+          <span className={cn("grid place-items-center rounded-full p-[2px]", tab === "account" ? "ring-2 ring-lime" : "ring-1 ring-line")}>
+            <Avatar id={profile.avatar} size={22} src={profilePhoto(profile)} />
+          </span>
         </TabButton>
       </div>
     </nav>

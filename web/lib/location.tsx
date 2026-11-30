@@ -1,7 +1,9 @@
 "use client";
 
-// The phone's position. It is never sent to our server: distances are worked out on the phone.
-// The browser only asks for permission when the customer taps "locate me" (or if they already allowed it earlier).
+// The phone's position. Distances and the "you are here" marker are worked out on the phone; the position is only
+// sent to our server when the customer asks for directions (it has to go to the routing service to plan a route).
+// The browser asks for permission when the customer agrees on the first-visit card, taps "locate me" or asks for
+// directions (or never, if they already allowed it earlier).
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { distanceM } from "./geo";
@@ -10,7 +12,10 @@ import type { LatLng } from "./geo";
 export type Fix = LatLng & { accuracy: number };
 export type LocationState = "off" | "asking" | "on" | "denied" | "unavailable";
 
-type Ctx = { pos: Fix | null; state: LocationState; message: string; locate: () => void };
+/** What the browser says about permission, before we ask: "prompt" = it will ask, "unknown" = it can't tell us. */
+export type Permission = "granted" | "prompt" | "denied" | "unknown";
+
+type Ctx = { pos: Fix | null; state: LocationState; message: string; locate: () => void; permission: Permission };
 
 const LocationContext = createContext<Ctx | null>(null);
 
@@ -18,6 +23,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   const [pos, setPos] = useState<Fix | null>(null);
   const [state, setState] = useState<LocationState>("off");
   const [message, setMessage] = useState("");
+  const [permission, setPermission] = useState<Permission>("unknown");
   const watch = useRef<number | null>(null);
 
   const start = useCallback(() => {
@@ -53,20 +59,29 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   // if they already said yes on an earlier visit, just continue quietly
   useEffect(() => {
     let alive = true;
+    let status: PermissionStatus | null = null;
+    const apply = (r: PermissionStatus) => {
+      if (!alive) return;
+      setPermission(r.state === "granted" || r.state === "denied" ? r.state : "prompt");
+      if (r.state === "granted") start();
+    };
     navigator.permissions
       ?.query({ name: "geolocation" as PermissionName })
       .then((r) => {
-        if (alive && r.state === "granted") start();
+        status = r;
+        apply(r);
+        r.onchange = () => apply(r);
       })
       .catch(() => {});
     return () => {
       alive = false;
+      if (status) status.onchange = null;
       if (watch.current !== null && typeof navigator !== "undefined") navigator.geolocation?.clearWatch(watch.current);
       watch.current = null;
     };
   }, [start]);
 
-  const value = useMemo<Ctx>(() => ({ pos, state, message, locate: start }), [pos, state, message, start]);
+  const value = useMemo<Ctx>(() => ({ pos, state, message, locate: start, permission }), [pos, state, message, start, permission]);
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 }
 

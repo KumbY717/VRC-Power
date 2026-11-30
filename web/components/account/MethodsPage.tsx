@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, CreditCard, Smartphone, Trash2 } from "lucide-react";
+import { Banknote, Smartphone, Trash2, Wallet } from "lucide-react";
 import SubPage from "@/components/shared/SubPage";
 import { MethodType, useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
-import { isEcocash, isOnemoney, maskNumber } from "@/lib/validate";
+import { isEcocash, isZwMobile, maskNumber } from "@/lib/validate";
 
-const NAME: Record<MethodType, string> = { ecocash: "EcoCash", onemoney: "OneMoney" };
+const NAME: Record<MethodType, string> = { ecocash: "EcoCash", innbucks: "InnBucks" };
 
 export default function MethodsPage({
   onBack,
@@ -25,8 +25,8 @@ export default function MethodsPage({
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   function add() {
-    const ok = type === "ecocash" ? isEcocash(number) : isOnemoney(number);
-    if (!ok) return setError(type === "ecocash" ? "EcoCash numbers start with 077 or 078." : "OneMoney numbers start with 071.");
+    const ok = type === "ecocash" ? isEcocash(number) : isZwMobile(number);
+    if (!ok) return setError(type === "ecocash" ? "EcoCash numbers start with 077 or 078." : "Enter the mobile number linked to your InnBucks wallet.");
     const clean = number.replace(/[\s-]/g, "");
     if (methods.some((m) => m.type === type && m.number === clean)) return setError("That number is already saved.");
     addMethod(type, number);
@@ -38,7 +38,7 @@ export default function MethodsPage({
   return (
     <SubPage title="Payment methods" onBack={onBack}>
       <section className="space-y-2">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-muted">Saved mobile money</h3>
+        <h3 className="text-sm font-bold uppercase tracking-wider text-muted">Saved wallet numbers</h3>
         {methods.length === 0 && (
           <p className="rounded-3xl border border-dashed border-line p-4 text-sm text-muted">
             No saved numbers yet. Add one below to top up faster.
@@ -92,7 +92,7 @@ export default function MethodsPage({
       <section className="space-y-3 rounded-3xl border border-line bg-surface p-4">
         <h3 className="font-heading text-lg font-bold">Add a number</h3>
         <div className="grid grid-cols-2 gap-1 rounded-full bg-raised p-1 text-sm font-bold">
-          {(["ecocash", "onemoney"] as const).map((t) => (
+          {(["ecocash", "innbucks"] as const).map((t) => (
             <button
               key={t}
               onClick={() => { setType(t); setError(""); }}
@@ -107,7 +107,7 @@ export default function MethodsPage({
           value={number}
           onChange={(e) => setNumber(e.target.value)}
           inputMode="tel"
-          placeholder={type === "ecocash" ? "077 123 4567" : "071 123 4567"}
+          placeholder="077 123 4567"
           aria-label={`${NAME[type]} number`}
           className="w-full rounded-2xl border border-line bg-raised px-4 py-3 text-base outline-none focus:border-lime"
         />
@@ -120,10 +120,10 @@ export default function MethodsPage({
       <section className="space-y-2">
         <h3 className="text-sm font-bold uppercase tracking-wider text-muted">Other ways to pay</h3>
         <div className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-raised"><CreditCard size={20} /></span>
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-raised"><Wallet size={20} /></span>
           <div className="leading-tight">
-            <p className="font-bold">Visa / Mastercard</p>
-            <p className="text-sm text-muted">Entered on Paynow&apos;s secure page each time. We never store card details.</p>
+            <p className="font-bold">PayGo</p>
+            <p className="text-sm text-muted">You finish on Paynow&apos;s secure page each time. We never store your details.</p>
           </div>
         </div>
         <button onClick={onShowQr} className="flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-left">

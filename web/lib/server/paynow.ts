@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { ApiError } from "./http";
 import { safeEqualHex } from "./crypto";
 
@@ -65,15 +65,38 @@ export function paynowConfig(): PaynowConfig {
 
 export const isSimulated = () => paynowConfig().mode === "simulated";
 
-export type PayMethod = "ecocash" | "onemoney" | "card";
+/**
+ * The ways to pay Paynow can take:
+ *  - ecocash, innbucks: "express" payments. We ask Paynow to charge the wallet; EcoCash pops up a PIN request on the phone,
+ *    InnBucks gives back a code the payer approves in the InnBucks app.
+ *  - paygo: the payer is sent to Paynow's own page and pays there (Paynow's express checkout doesn't list PayGo, so it uses that page).
+ *  - onemoney, card: no longer offered (OneMoney was dropped; cards are not active on our Paynow account). They stay in the type
+ *    so old payment rows can still be read and shown.
+ */
+export type PayMethod = "ecocash" | "innbucks" | "paygo" | "onemoney" | "card";
+/** Methods a customer can start today. */
+export const START_METHODS = ["ecocash", "innbucks", "paygo"] as const;
+/** Redirect methods: the payer finishes on Paynow's page instead of on their phone. */
+export const isRedirect = (m: string) => m === "paygo" || m === "card";
 export type PaymentLike = { reference: string; method: string; phone: string | null; amountCents: number; pollUrl: string | null; createdAt: Date };
 
 export type Initiated =
-  | { ok: true; status: string; pollUrl: string; browserUrl: string | null; instructions: string | null; paynowReference: string | null }
+  | {
+      ok: true;
+      status: string;
+      pollUrl: string;
+      browserUrl: string | null;
+      instructions: string | null;
+      paynowReference: string | null;
+      /** InnBucks only: the code to approve in the InnBucks app, and when it stops working (as Paynow wrote it) */
+      authCode: string | null;
+      authExpires: string | null;
+    }
   | { ok: false; error: string };
 
 export type Polled = { reference: string; paynowReference: string | null; amount: string; status: string };
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SIM_PHONES = { delayed: "0772222222", cancelled: "0773333333", broke: "0774444444" };
 
 const httpsPaynow = (u: string | null | undefined): u is string => {
@@ -103,17 +126,22 @@ export async function paynowInitiate(p: { reference: string; amountCents: number
 
   if (cfg.mode === "simulated") {
     if (p.phone === SIM_PHONES.broke) return { ok: false, error: "Insufficient balance (simulated test number)" };
+    const redirect = isRedirect(p.method);
+    const inn = p.method === "innbucks";
+    const expires = new Date(Date.now() + 15 * 60_000);
     return {
       ok: true,
       status: "Sent",
       pollUrl: `sim://${p.reference}`,
-      browserUrl: p.method === "card" ? `/?paynow=${p.reference}&sim=1` : null,
-      instructions: p.method === "card" ? null : "Simulated payment: it approves itself in a few seconds.",
+      browserUrl: redirect ? `/?paynow=${p.reference}&sim=1` : null,
+      instructions: redirect ? null : "Simulated payment: it approves itself in a few seconds.",
       paynowReference: `SIM-${p.reference}`,
+      authCode: inn ? String(randomInt(100_000_000, 1_000_000_000)) : null,
+      authExpires: inn ? `${expires.getUTCDate()}-${MONTHS[expires.getUTCMonth()]}-${expires.getUTCFullYear()} ${String(expires.getUTCHours()).padStart(2, "0")}:${String(expires.getUTCMinutes()).padStart(2, "0")}` : null,
     };
   }
 
-  const mobile = p.method !== "card";
+  const mobile = !isRedirect(p.method);
   const fields: Fields = [
     ["id", cfg.id],
     ["reference", p.reference],
@@ -143,7 +171,19 @@ export async function paynowInitiate(p: { reference: string; amountCents: number
   const browserUrl = get(back, "browserurl") ?? null;
   if (!httpsPaynow(pollUrl)) return { ok: false, error: "Paynow gave an unexpected status address" };
   if (!mobile && !httpsPaynow(browserUrl)) return { ok: false, error: "Paynow gave an unexpected payment page address" };
-  return { ok: true, status, pollUrl, browserUrl: mobile ? null : browserUrl, instructions: get(back, "instructions") ?? null, paynowReference: get(back, "paynowreference") ?? null };
+  const authCode = p.method === "innbucks" ? (get(back, "authorizationcode") ?? null) : null;
+  if (p.method === "innbucks" && (!authCode || !/^[A-Za-z0-9-]{4,40}$/.test(authCode))) return { ok: false, error: "Paynow didn't give an InnBucks code" };
+  const authExpires = p.method === "innbucks" ? (get(back, "authorizationexpires")?.slice(0, 40) ?? null) : null;
+  return {
+    ok: true,
+    status,
+    pollUrl,
+    browserUrl: mobile ? null : browserUrl,
+    instructions: get(back, "instructions") ?? null,
+    paynowReference: get(back, "paynowreference") ?? null,
+    authCode,
+    authExpires,
+  };
 }
 
 /** Asks Paynow what really happened. Returns null if it can't be reached or the answer isn't trustworthy. */
@@ -153,7 +193,7 @@ export async function paynowPoll(p: PaymentLike): Promise<Polled | null> {
   if (cfg.mode === "simulated") {
     const age = Date.now() - p.createdAt.getTime();
     let status: string;
-    if (p.method === "card" || !p.phone) status = age >= 5000 ? "Paid" : "Created";
+    if (isRedirect(p.method) || !p.phone) status = age >= 5000 ? "Paid" : "Created";
     else if (p.phone === SIM_PHONES.delayed) status = age >= 30_000 ? "Paid" : "Sent";
     else if (p.phone === SIM_PHONES.cancelled) status = age >= 30_000 ? "Cancelled" : "Sent";
     else status = age >= 5000 ? "Paid" : "Sent";

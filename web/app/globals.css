@@ -170,3 +170,8 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Logo: one copy for light screens, one for dark ---------- */
+.logo-for-dark { display: none; }
+html[data-theme="dark"] .logo-for-light { display: none; }
+html[data-theme="dark"] .logo-for-dark { display: inline; }

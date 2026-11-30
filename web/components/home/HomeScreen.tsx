@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { BarChart3, List, MapPin, QrCode, Search, SlidersHorizontal } from "lucide-react";
 import BalanceChip from "@/components/shared/BalanceChip";
 import Logo from "@/components/shared/Logo";
 import Mascot from "@/components/shared/Mascot";
 import Sheet from "@/components/shared/Sheet";
 import RentalBanner from "@/components/rental/RentalBanner";
+import RentalTimerChip from "@/components/rental/RentalTimerChip";
+import LocationIntro from "./LocationIntro";
 import MapView from "./MapView";
+import NavPanel from "./NavPanel";
 import NearbyList from "./NearbyList";
 import StationSheet from "./StationSheet";
 import { cn } from "@/lib/cn";
@@ -32,11 +35,13 @@ export default function HomeScreen({
   onRent,
   onBuy,
   onOpenRental,
+  onTopUp,
 }: {
   onScan: () => void;
   onRent: (s: Station) => void;
   onBuy: (s: Station) => void;
   onOpenRental: () => void;
+  onTopUp: () => void;
 }) {
   const { stations, balance, rental } = useApp();
   const { pos } = useLocation();
@@ -45,6 +50,8 @@ export default function HomeScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false); // phones: the three numbers start folded away
+  const [navId, setNavId] = useState<string | null>(null); // the station we are giving directions to
+  const [routeLine, setRouteLine] = useState<{ coords: [number, number][]; fit: number } | null>(null);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,6 +63,7 @@ export default function HomeScreen({
   }, [stations, query, onlyAvailable]);
 
   const selected = stations.find((s) => s.id === selectedId) ?? null;
+  const navStation = stations.find((s) => s.id === navId) ?? null;
   const live = stations.filter((s) => s.status === "online");
   const banksReady = stations.reduce((n, s) => n + readyCount(s), 0);
   const banksTotal = stations.reduce((n, s) => n + s.slots.length, 0);
@@ -65,13 +73,30 @@ export default function HomeScreen({
     : 0;
 
   function pick(id: string | null) {
+    if (navId && id && id !== navId) setNavId(null); // choosing another station ends the directions
     setSelectedId(id);
     setListOpen(false);
   }
 
+  function startDirections(s: Station) {
+    setSelectedId(s.id);
+    setNavId(s.id);
+  }
+
+  const onRoute = useCallback((coords: [number, number][] | null, refit: boolean) => {
+    setRouteLine((prev) => (coords ? { coords, fit: refit ? (prev?.fit ?? 0) + 1 : (prev?.fit ?? 0) } : null));
+  }, []);
+
   return (
     <div className="absolute inset-0">
-      <MapView stations={visible} selectedId={selectedId} onSelect={pick} insetTop={136} insetBottom={selected ? 480 : 270} />
+      <MapView
+        stations={visible}
+        selectedId={selectedId}
+        onSelect={pick}
+        insetTop={136}
+        insetBottom={navStation ? 400 : selected ? 480 : 270}
+        route={routeLine}
+      />
 
       {/* soft fade so the top bar stays readable over the map */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-36 bg-gradient-to-b from-bg via-bg/60 to-transparent" />
@@ -83,8 +108,10 @@ export default function HomeScreen({
       >
         <header className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-3 md:flex-nowrap md:gap-x-4">
           <Logo />
-          <div className="order-2 ml-auto md:order-3">
-            <BalanceChip balance={balance} />
+          <div className="order-2 ml-auto flex items-center gap-2 md:order-3">
+            {/* the running time stays on screen while a power bank is out, even with a station card open */}
+            {rental && <RentalTimerChip onOpen={onOpenRental} />}
+            <BalanceChip balance={balance} onTopUp={onTopUp} />
           </div>
           <div className="order-3 flex w-full items-center gap-2 md:order-2 md:mx-auto md:w-auto md:max-w-xl md:flex-1">
             <label className="flex min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-surface px-4 py-3 shadow-card focus-within:border-lime">
@@ -121,7 +148,7 @@ export default function HomeScreen({
         <div className="flex min-h-0 flex-1 items-stretch justify-between gap-4 pb-28 pt-4">
           {/* bottom-left: numbers and the scan prompt (or the running rental) */}
           <div className="flex min-w-0 flex-1 flex-col justify-end">
-            {!selected && !listOpen && (
+            {!selected && !navStation && !listOpen && (
               <div className="anim-sheet space-y-3 md:max-w-md">
                 {rental ? (
                   <div className="pointer-events-auto">
@@ -175,7 +202,13 @@ export default function HomeScreen({
         </div>
       </div>
 
-      {selected && <StationSheet station={selected} balance={balance} onClose={() => setSelectedId(null)} onRent={onRent} onBuy={onBuy} />}
+      {selected && !navStation && (
+        <StationSheet station={selected} balance={balance} onClose={() => setSelectedId(null)} onRent={onRent} onBuy={onBuy} onDirections={startDirections} />
+      )}
+
+      {navStation && <NavPanel station={navStation} onClose={() => setNavId(null)} onRoute={onRoute} />}
+
+      <LocationIntro />
 
       {listOpen && (
         <div className="md:hidden">

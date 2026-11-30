@@ -1,28 +1,67 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Camera, Trash2 } from "lucide-react";
 import Avatar, { AVATAR_COUNT } from "@/components/shared/Avatar";
 import SubPage from "@/components/shared/SubPage";
 import { useAccount } from "@/lib/account";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { isEmail, isZwMobile } from "@/lib/validate";
+import { pictureToJpeg } from "@/lib/photo";
 
 export default function ProfilePage({ onBack, onToast }: { onBack: () => void; onToast: (m: string) => void }) {
   const { profile, updateProfile } = useAccount();
+  const { saveProfile, savePhoto } = useAuth();
   const [name, setName] = useState(profile.name);
-  const [phone, setPhone] = useState(profile.phone);
-  const [email, setEmail] = useState(profile.email);
   const [avatar, setAvatar] = useState(profile.avatar);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [usePhoto, setUsePhoto] = useState(!!profile.photo && profile.usePhoto);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null); // shows the new picture straight away, before the account refreshes
+  const fileRef = useRef<HTMLInputElement>(null);
+  const shown = preview ?? profile.photo;
 
-  function save() {
-    const e: Record<string, string> = {};
-    if (name.trim().length < 2) e.name = "Enter your name.";
-    if (!isZwMobile(phone)) e.phone = "Enter a Zimbabwe mobile number, e.g. 077 123 4567.";
-    if (email.trim() && !isEmail(email)) e.email = "That email doesn't look right.";
-    setErrors(e);
-    if (Object.keys(e).length) return;
-    updateProfile({ name: name.trim(), phone: phone.trim(), email: email.trim(), avatar });
+  async function pick(file: File | undefined) {
+    if (!file || photoBusy) return;
+    setError("");
+    setPhotoBusy(true);
+    try {
+      const jpeg = await pictureToJpeg(file);
+      const r = await savePhoto(jpeg);
+      if (!r.ok) throw new Error(r.message);
+      setPreview(URL.createObjectURL(jpeg));
+      setUsePhoto(true);
+      updateProfile({ usePhoto: true });
+      onToast("Picture updated");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "We couldn't use that picture.");
+    } finally {
+      setPhotoBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function removePhoto() {
+    if (photoBusy) return;
+    setError("");
+    setPhotoBusy(true);
+    const r = await savePhoto(null);
+    setPhotoBusy(false);
+    if (!r.ok) return setError(r.message);
+    setPreview(null);
+    onToast("Picture removed");
+  }
+
+  async function save() {
+    if (busy) return;
+    if (name.trim().length < 2) return setError("Enter your name.");
+    setError("");
+    setBusy(true);
+    const r = await saveProfile({ name: name.trim() });
+    setBusy(false);
+    if (!r.ok) return setError(r.message);
+    updateProfile({ name: name.trim(), avatar, usePhoto });
     onToast("Profile saved");
     onBack();
   }
@@ -31,18 +70,65 @@ export default function ProfilePage({ onBack, onToast }: { onBack: () => void; o
 
   return (
     <SubPage title="Edit profile" onBack={onBack}>
-      <div className="flex justify-center py-2">
-        <Avatar id={avatar} size={96} />
+      <div className="flex flex-col items-center gap-3 py-2">
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={photoBusy}
+          aria-label="Change profile picture"
+          className="relative rounded-full disabled:opacity-60"
+        >
+          <Avatar id={avatar} size={104} src={usePhoto ? shown : null} />
+          <span className="absolute -bottom-1 -right-1 grid h-9 w-9 place-items-center rounded-full border-2 border-bg bg-lime text-ink shadow-card">
+            <Camera size={18} />
+          </span>
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={photoBusy}
+            className="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-lime disabled:opacity-60"
+          >
+            {photoBusy ? "Working…" : "Upload a photo"}
+          </button>
+          {shown && (
+            <button
+              type="button"
+              onClick={removePhoto}
+              disabled={photoBusy}
+              className="flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-bold text-muted hover:text-fg disabled:opacity-60"
+            >
+              <Trash2 size={14} /> Remove
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-muted">From your phone or computer. We shrink it to a small square.</p>
       </div>
-      <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Choose an avatar">
+      <div className={cn("grid gap-2", shown ? "grid-cols-7" : "grid-cols-6")} role="radiogroup" aria-label="Choose a picture">
+        {shown && (
+          <button
+            role="radio"
+            aria-checked={usePhoto}
+            aria-label="My photo"
+            onClick={() => setUsePhoto(true)}
+            className={cn("grid place-items-center rounded-full p-1", usePhoto ? "ring-4 ring-lime" : "ring-1 ring-line")}
+          >
+            <Avatar id={0} size={44} src={shown} />
+          </button>
+        )}
         {Array.from({ length: AVATAR_COUNT }, (_, i) => (
           <button
             key={i}
             role="radio"
-            aria-checked={avatar === i}
+            aria-checked={!usePhoto && avatar === i}
             aria-label={`Avatar ${i + 1}`}
-            onClick={() => setAvatar(i)}
-            className={cn("grid place-items-center rounded-full p-1", avatar === i ? "ring-4 ring-lime" : "ring-1 ring-line")}
+            onClick={() => {
+              setAvatar(i);
+              setUsePhoto(false);
+            }}
+            className={cn("grid place-items-center rounded-full p-1", !usePhoto && avatar === i ? "ring-4 ring-lime" : "ring-1 ring-line")}
           >
             <Avatar id={i} size={44} />
           </button>
@@ -52,20 +138,11 @@ export default function ProfilePage({ onBack, onToast }: { onBack: () => void; o
       <label className="block text-sm font-semibold">
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} className={field} autoComplete="name" />
-        {errors.name && <span className="mt-1 block text-sm text-bad">{errors.name}</span>}
+        {error && <span className="mt-1 block text-sm text-bad" role="alert">{error}</span>}
       </label>
-      <label className="block text-sm font-semibold">
-        Phone number
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" className={field} autoComplete="tel" />
-        {errors.phone && <span className="mt-1 block text-sm text-bad">{errors.phone}</span>}
-      </label>
-      <label className="block text-sm font-semibold">
-        Email <span className="font-normal text-muted">(optional)</span>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" className={field} autoComplete="email" />
-        {errors.email && <span className="mt-1 block text-sm text-bad">{errors.email}</span>}
-      </label>
-      <button onClick={save} className="w-full rounded-full bg-lime py-4 text-base font-bold text-ink">
-        Save changes
+      <p className="rounded-2xl bg-raised p-4 text-sm text-muted">Your email and phone number are in Settings.</p>
+      <button onClick={save} disabled={busy} className="w-full rounded-full bg-lime py-4 text-base font-bold text-ink disabled:opacity-60">
+        {busy ? "Saving…" : "Save changes"}
       </button>
     </SubPage>
   );

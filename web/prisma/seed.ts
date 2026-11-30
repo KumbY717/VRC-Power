@@ -78,7 +78,7 @@ async function main() {
   }
 
   if (!PROD) {
-    const customer = await upsertUser({ role: "customer", name: "Tendai", phone: "0771234567", password: "Customer123" });
+    const customer = await upsertUser({ role: "customer", name: "Tendai", email: "customer@vrcpower.test", phone: "0771234567", password: "Customer123" });
     if (!(await db.ledgerEntry.findFirst({ where: { userId: customer.id } }))) {
       await db.$transaction((tx) => creditCash(tx, customer.id, 2250, { kind: "topup", title: "Top up · EcoCash (demo)", refId: "seed-demo" }));
       console.log("  credited demo customer $22.50");

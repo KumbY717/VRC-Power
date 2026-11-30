@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import SubPage from "@/components/shared/SubPage";
+import Tabs from "@/components/shared/Tabs";
 import Toggle from "@/components/shared/Toggle";
-import { Lang, TextSize, Theme, useAccount } from "@/lib/account";
+import { Lang, Style, TextSize, Theme, useAccount } from "@/lib/account";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { passwordScore } from "@/lib/validate";
+import { isZwMobile, passwordScore } from "@/lib/validate";
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -61,11 +63,25 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
+type Tab = "appearance" | "contact" | "notifications" | "security" | "about";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "appearance", label: "Appearance" },
+  { id: "contact", label: "Contact" },
+  { id: "notifications", label: "Notifications" },
+  { id: "security", label: "Security" },
+  { id: "about", label: "About" },
+];
+
 const METER = ["bg-line", "bg-bad", "bg-warn", "bg-sun", "bg-lime"];
 const METER_LABEL = ["", "Weak", "Okay", "Good", "Strong"];
 
 export default function SettingsPage({ onBack, onToast }: { onBack: () => void; onToast: (m: string) => void }) {
   const a = useAccount();
+  const { session, saveProfile } = useAuth();
+  const [tab, setTab] = useState<Tab>("appearance");
+  const [phone, setPhone] = useState(session?.phone ?? "");
+  const [phoneMsg, setPhoneMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [phoneBusy, setPhoneBusy] = useState(false);
   const [cur, setCur] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -86,17 +102,52 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
     onToast("Password updated (demo)");
   }
 
+  async function savePhone() {
+    if (phoneBusy) return;
+    const p = phone.trim();
+    if (p && !isZwMobile(p)) return setPhoneMsg({ ok: false, text: "Enter a Zimbabwe mobile number, e.g. 077 123 4567." });
+    setPhoneBusy(true);
+    const r = await saveProfile({ phone: p });
+    setPhoneBusy(false);
+    if (!r.ok) return setPhoneMsg({ ok: false, text: r.message });
+    a.updateProfile({ phone: p });
+    setPhoneMsg({ ok: true, text: p ? "Phone number saved." : "Phone number removed." });
+    onToast(p ? "Phone number saved" : "Phone number removed");
+  }
+
   const field = "w-full rounded-2xl border border-line bg-raised px-4 py-3 text-base outline-none focus:border-lime";
 
   return (
     <SubPage title="Settings" onBack={onBack}>
+      <Tabs<Tab> tabs={session?.role === "customer" ? TABS : TABS.filter((t) => t.id !== "contact")} value={tab} onChange={setTab} label="Settings sections" idPrefix="settings" />
+      <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-${tab}`} className="space-y-4">
+      {tab === "appearance" && (<>
       <Card title="Appearance">
-        <Segmented<Theme>
-          label="Theme"
-          value={a.theme}
-          onChange={(v) => a.set({ theme: v })}
-          options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]}
-        />
+        <div>
+          <p className="mb-2 font-semibold">Style</p>
+          <Segmented<Style>
+            label="Style"
+            value={a.style}
+            onChange={(v) => a.set({ style: v })}
+            options={[{ id: "joy", label: "Joy" }, { id: "deep", label: "Deep" }, { id: "vrc", label: "VRC" }]}
+          />
+          <p className="mt-2 text-sm text-muted">
+            {a.style === "deep"
+              ? "Deep: sleek, with soft gradients and an emerald glow."
+              : a.style === "vrc"
+                ? "VRC: the logo's navy and gold, with a polished-metal finish."
+                : "Joy: playful olive and lime."}
+          </p>
+        </div>
+        <div>
+          <p className="mb-2 font-semibold">Theme</p>
+          <Segmented<Theme>
+            label="Theme"
+            value={a.theme}
+            onChange={(v) => a.set({ theme: v })}
+            options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]}
+          />
+        </div>
         <Row label="High contrast" hint="Stronger borders and brighter text">
           <Toggle checked={a.contrast} onChange={(v) => a.set({ contrast: v })} label="High contrast" />
         </Row>
@@ -120,7 +171,37 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
         />
         {a.lang !== "en" && <p className="text-sm text-muted">Shona and Ndebele translations are coming soon. Your choice is saved.</p>}
       </Card>
+      </>)}
 
+      {tab === "contact" && (
+      <Card title="Contact details">
+        <div>
+          <p className="font-semibold">Email</p>
+          <p className="text-sm text-muted">{session?.email ?? "No email on this account"}</p>
+          <p className="mt-0.5 text-xs text-muted">This is what you log in with, and where we send codes.</p>
+        </div>
+        <label className="block">
+          <span className="font-semibold">
+            Phone number <span className="font-normal text-muted">(optional)</span>
+          </span>
+          <input
+            value={phone}
+            onChange={(e) => { setPhone(e.target.value); setPhoneMsg(null); }}
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="077 123 4567"
+            className={cn(field, "mt-1.5")}
+          />
+        </label>
+        <p className="text-xs text-muted">Helps agents find your account and lets us reach you about a rental. We don&apos;t text codes to it.</p>
+        {phoneMsg && <p className={cn("text-sm font-semibold", phoneMsg.ok ? "text-lime" : "text-bad")} role={phoneMsg.ok ? "status" : "alert"}>{phoneMsg.text}</p>}
+        <button onClick={savePhone} disabled={phoneBusy || phone.trim() === (session?.phone ?? "")} className="w-full rounded-full bg-lime py-3.5 font-bold text-ink disabled:bg-raised disabled:text-muted">
+          {phoneBusy ? "Saving…" : "Save phone number"}
+        </button>
+      </Card>
+      )}
+
+      {tab === "notifications" && (
       <Card title="Notifications">
         <Row label="Rental reminders" hint="Before your 24 hours run out">
           <Toggle checked={a.notify.reminders} onChange={(v) => a.setNotify("reminders", v)} label="Rental reminders" />
@@ -132,7 +213,9 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
           <Toggle checked={a.notify.promos} onChange={(v) => a.setNotify("promos", v)} label="Offers and news" />
         </Row>
       </Card>
+      )}
 
+      {tab === "security" && (<>
       <Card title="Change password">
         <input type="password" value={cur} onChange={(e) => setCur(e.target.value)} placeholder="Current password" autoComplete="current-password" aria-label="Current password" className={field} />
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" autoComplete="new-password" aria-label="New password" className={field} />
@@ -149,12 +232,6 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
         <button onClick={changePassword} className="w-full rounded-full bg-lime py-3.5 font-bold text-ink">
           Update password
         </button>
-      </Card>
-
-      <Card title="About">
-        <Row label="Terms of service"><button onClick={() => onToast("Terms page coming soon")} className="text-sm font-bold text-lime">View</button></Row>
-        <Row label="Privacy policy"><button onClick={() => onToast("Privacy page coming soon")} className="text-sm font-bold text-lime">View</button></Row>
-        <Row label="Version"><span className="text-sm text-muted">0.3 demo</span></Row>
       </Card>
 
       <section className="space-y-3 rounded-3xl border-2 border-bad p-4">
@@ -182,6 +259,16 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
           </div>
         )}
       </section>
+      </>)}
+
+      {tab === "about" && (
+      <Card title="About">
+        <Row label="Terms of service"><button onClick={() => onToast("Terms page coming soon")} className="text-sm font-bold text-lime">View</button></Row>
+        <Row label="Privacy policy"><button onClick={() => onToast("Privacy page coming soon")} className="text-sm font-bold text-lime">View</button></Row>
+        <Row label="Version"><span className="text-sm text-muted">0.3 demo</span></Row>
+      </Card>
+      )}
+      </div>
     </SubPage>
   );
 }

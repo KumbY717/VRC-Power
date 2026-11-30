@@ -71,7 +71,7 @@ export default function AdminApp() {
     <div className="absolute inset-0 flex bg-bg">
       <aside className="hidden w-72 shrink-0 flex-col border-r border-line bg-surface p-5 md:flex">
         <Logo />
-        <p className="mb-6 mt-1 pl-[3.25rem] text-xs font-bold uppercase tracking-wider text-muted">Admin</p>
+        <p className="mb-6 mt-2 text-xs font-bold uppercase tracking-wider text-muted">Admin</p>
         <NavList view={view} onPick={pick} />
         <div className="mt-auto space-y-3 border-t border-line pt-4">
           <p className="text-sm text-muted">Signed in as <span className="font-bold text-fg">{session?.name}</span></p>

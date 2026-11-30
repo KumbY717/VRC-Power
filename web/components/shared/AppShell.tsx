@@ -13,7 +13,7 @@ import OverdueNotice from "@/components/rental/OverdueNotice";
 import ScanScreen, { ScanRequest } from "@/components/scan/ScanScreen";
 import BottomBar, { Tab } from "./BottomBar";
 import Mascot from "./Mascot";
-import { AccountProvider } from "@/lib/account";
+import { AccountProvider, useAccount } from "@/lib/account";
 import { AdminProvider } from "@/lib/admin";
 import { AgentProvider } from "@/lib/agent";
 import "@/styles/motion.css";
@@ -27,12 +27,19 @@ import { AppProvider, useApp } from "@/lib/store";
 /** The customer app: Home map, Scan, Account. */
 function CustomerApp() {
   const { rental } = useApp();
+  const { session } = useAuth();
+  const { updateProfile } = useAccount();
   const [tab, setTab] = useState<Tab>("home");
   const [scan, setScan] = useState<ScanRequest | null>(null);
   const [rentalOpen, setRentalOpen] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [resumeRef, setResumeRef] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // whoever is signed in decides the name, contact details and Google photo shown on the Account screen
+  useEffect(() => {
+    if (session) updateProfile({ name: session.name, email: session.email ?? "", phone: session.phone ?? "", photo: session.picture ?? "" });
+  }, [session, updateProfile]);
 
   // coming back from Paynow's card page: reopen the top-up screen on that payment
   useEffect(() => {
@@ -69,6 +76,7 @@ function CustomerApp() {
           onRent={(s) => openScan({ station: s, mode: "rent" })}
           onBuy={(s) => openScan({ station: s, mode: "buy" })}
           onOpenRental={() => setRentalOpen(true)}
+          onTopUp={() => setTopUpOpen(true)}
         />
       </div>
       {tab === "account" && <AccountScreen onTopUp={() => setTopUpOpen(true)} onToast={setToast} />}
@@ -119,7 +127,29 @@ function CustomerApp() {
 /** Decides what to show: landing, sign in, or the app for the signed-in role. */
 function Gate() {
   const { status, session } = useAuth();
-  const [screen, setScreen] = useState<"login" | "signup" | "apply" | null>(null);
+  const [screen, setScreen] = useState<"login" | "signup" | "apply" | "google-verify" | null>(null);
+  const [googleNote, setGoogleNote] = useState<string | null>(null);
+
+  // back from Google: success lands in the app (the session cookie is already set); a problem opens the login screen with a note
+  useEffect(() => {
+    const g = new URLSearchParams(window.location.search).get("google");
+    if (g === null) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const notes: Record<string, string> = {
+      off: "Google sign-in isn't set up yet. Use your email and password for now.",
+      cancelled: "Google sign-in was cancelled.",
+      blocked: "That Google account can't be used to sign in here. Log in with your email and password instead.",
+      busy: "Too many attempts. Try again in a few minutes.",
+      mail: "We couldn't email you a sign-in code just now. Please try again in a minute.",
+      failed: "Google sign-in didn't work. Please try again.",
+    };
+    if (g === "verify") {
+      setScreen("google-verify"); // Google said yes; the emailed code is the last step
+    } else if (g !== "ok") {
+      setGoogleNote(notes[g] ?? notes.failed);
+      setScreen("login");
+    }
+  }, []);
 
   if (status === "loading") {
     return (
@@ -131,7 +161,7 @@ function Gate() {
 
   if (!session) {
     if (screen)
-      return <AuthFlow key={screen} start={screen} onExit={() => setScreen(null)} onAuthed={() => setScreen(null)} />;
+      return <AuthFlow key={screen} start={screen} notice={googleNote} onExit={() => setScreen(null)} onAuthed={() => setScreen(null)} />;
     return <Landing onLogin={() => setScreen("login")} onSignup={() => setScreen("signup")} onApply={() => setScreen("apply")} />;
   }
 

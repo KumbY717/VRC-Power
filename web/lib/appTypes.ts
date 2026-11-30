@@ -163,6 +163,8 @@ export type AdminCustomerDto = {
   id: string;
   code: string;
   name: string;
+  email: string;
+  /** optional: customers add it themselves in Settings */
   phone: string;
   /** credits bought with real money (refundable) */
   cash: number;
@@ -237,11 +239,14 @@ export type PaymentDto = {
   ref: string;
   status: "pending" | "paid" | "failed" | "cancelled";
   amount: number;
-  method: "ecocash" | "onemoney" | "card";
+  method: "ecocash" | "innbucks" | "paygo" | "onemoney" | "card";
   /** what to tell the payer while they approve on their phone */
   instructions: string | null;
-  /** card payments: the Paynow page to send the payer to */
+  /** PayGo payments: the Paynow page to send the payer to */
   redirectUrl: string | null;
+  /** InnBucks: the code to approve in the InnBucks app, and when it expires (as Paynow wrote it) */
+  authCode: string | null;
+  authExpires: string | null;
   /** plain-words reason when it failed */
   message: string | null;
   /** true only in development: Paynow is being pretended */

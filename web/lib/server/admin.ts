@@ -48,7 +48,7 @@ const ACTION_LABELS: Record<string, string> = {
   login_failed: "Failed login",
   logout: "Logout",
   signup: "Sign-up",
-  signup_existing_number: "Sign-up on existing number",
+  signup_existing_email: "Sign-up on existing email",
   otp_failed: "Wrong code",
   reset_requested: "Password reset asked",
   password_reset: "Password reset",
@@ -58,6 +58,7 @@ const ACTION_LABELS: Record<string, string> = {
   agent_credit: "Credits handed out",
   agent_created: "Agent created",
   agent_profile: "Agent details changed",
+  agent_password_reset: "Agent password reset",
   float_added: "Float added",
   float_removed: "Float taken back",
   agent_suspended: "Agent suspended",
@@ -95,7 +96,7 @@ export const rulesDto = (): AdminRulesDto => ({
   saleBonus: dollars(RULES.agentSaleBonusCents),
 });
 
-type UserRow = { id: string; code: string | null; name: string; phone: string | null; status: string; createdAt: Date };
+type UserRow = { id: string; code: string | null; name: string; email: string | null; phone: string | null; status: string; createdAt: Date };
 
 async function customerRows(users: UserRow[]): Promise<AdminCustomerDto[]> {
   if (!users.length) return [];
@@ -111,6 +112,7 @@ async function customerRows(users: UserRow[]): Promise<AdminCustomerDto[]> {
       id: u.id,
       code: u.code ?? "",
       name: u.name,
+      email: u.email ?? "",
       phone: u.phone ?? "",
       cash: dollars(w?.cashCents ?? 0),
       promo: dollars(w?.promoCents ?? 0),
@@ -126,7 +128,7 @@ export async function searchCustomers(q: string): Promise<AdminCustomerDto[]> {
   const s = q.trim();
   if (s.length < 2 || s.length > 40) throw fail("bad_request", "Type at least 2 characters to search.");
   const users = await db.user.findMany({
-    where: { role: "customer", OR: [{ name: { contains: s } }, { phone: { contains: s.replace(/[\s-]/g, "") } }, { code: { contains: s.toUpperCase() } }] },
+    where: { role: "customer", OR: [{ name: { contains: s } }, { email: { contains: s.toLowerCase() } }, { phone: { contains: s.replace(/[\s-]/g, "") } }, { code: { contains: s.toUpperCase() } }] },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
@@ -240,7 +242,7 @@ export async function buildAdminState(currentSessionId: string): Promise<AdminSt
     at: t.at.getTime(),
   }));
 
-  const METHODS: Record<string, string> = { ecocash: "EcoCash", onemoney: "OneMoney", card: "Visa / Mastercard" };
+  const METHODS: Record<string, string> = { ecocash: "EcoCash", innbucks: "InnBucks", paygo: "PayGo", onemoney: "OneMoney", card: "Visa / Mastercard" };
   const payments: AdminPaymentDto[] = paymentRows.map((p: any) => ({
     ref: p.reference,
     paynowRef: p.paynowReference ?? "",
@@ -375,6 +377,19 @@ async function agentUser(tx: Tx, agentId: string) {
   const u = await tx.user.findUnique({ where: { id: agentId } });
   if (!u || u.role !== "agent") throw fail("no_agent", "Agent not found.");
   return u;
+}
+
+/** Gives an agent a new one-time password (for a forgotten or lost one) and signs them out everywhere. Shown to the admin once. */
+export async function resetAgentPassword(admin: Admin, agentId: string, reason: string): Promise<{ tempPassword: string }> {
+  const password = tempPassword();
+  const passwordHash = await hashPassword(password);
+  await db.$transaction(async (tx) => {
+    const u = await agentUser(tx, agentId);
+    await tx.user.update({ where: { id: agentId }, data: { passwordHash, mustChangePassword: true } });
+    await tx.session.deleteMany({ where: { userId: agentId } });
+    await audit({ ...A(admin), action: "agent_password_reset", target: u.name, detail: reason }, tx);
+  });
+  return { tempPassword: password };
 }
 
 export async function updateAgentProfile(admin: Admin, agentId: string, input: { venue: string; event: string; stationIds: string[] }): Promise<void> {

@@ -7,7 +7,7 @@ import { useAdmin, AdjustKind } from "@/lib/admin";
 import type { AdminCustomerDto } from "@/lib/appTypes";
 import { cn } from "@/lib/cn";
 import { money } from "@/lib/mock";
-import { maskNumber } from "@/lib/validate";
+import { maskEmail, maskNumber } from "@/lib/validate";
 
 const KINDS: { id: AdjustKind; label: string; hint: string }[] = [
   { id: "promo", label: "Add promo credit", hint: "Goodwill or campaign credit. Never refundable." },
@@ -79,16 +79,19 @@ export default function CustomersView({ onToast }: { onToast: (m: string) => voi
     >
       <label className="mb-1 flex items-center gap-3 rounded-full border-2 border-line bg-bg px-4 py-3 focus-within:border-lime">
         <Search size={18} className="text-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone or code" aria-label="Search customers" className="w-full bg-transparent text-sm outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, phone or code" aria-label="Search customers" className="w-full bg-transparent text-sm outline-none" />
       </label>
       <p className="mb-4 px-2 text-xs text-muted">
         {searchError ? <span className="text-bad">{searchError}</span> : results ? `${results.length} found` : `Showing the ${customers.length} newest customers. Search to find anyone.`}
       </p>
-      <DataTable head={["Customer", "Phone", "Cash credits", "Promo", "Rentals", ""]} empty={list.length ? undefined : "No customers match."}>
+      <DataTable head={["Customer", "Contact", "Cash credits", "Promo", "Rentals", ""]} empty={list.length ? undefined : "No customers match."}>
         {list.map((x) => (
           <Tr key={x.id} onClick={() => { setOpenId(x.id); setError(""); }}>
             <Td><p className="font-bold">{x.name}</p><p className="font-mono text-xs text-muted">{x.code}</p></Td>
-            <Td>{maskNumber(x.phone)}</Td>
+            <Td>
+              {x.email && <p>{maskEmail(x.email)}</p>}
+              {x.phone && <p className={x.email ? "text-xs text-muted" : ""}>{maskNumber(x.phone)}</p>}
+            </Td>
             <Td className="font-semibold">{money(x.cash)}</Td>
             <Td>{money(x.promo)}</Td>
             <Td>{x.rentals}</Td>

@@ -10,10 +10,15 @@ export const normalizePhone = (s: string) => {
 export const isZwMobile = (s: string) => /^(?:\+263|0)7[1-9]\d{7}$/.test(cleanPhone(s));
 /** EcoCash is Econet: 077 / 078 */
 export const isEcocash = (s: string) => /^(?:\+263|0)7[78]\d{7}$/.test(cleanPhone(s));
-/** OneMoney is NetOne: 071 */
-export const isOnemoney = (s: string) => /^(?:\+263|0)71\d{7}$/.test(cleanPhone(s));
-
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+/** Addresses are compared in lower case with no spaces around them. */
+export const normalizeEmail = (s: string) => s.trim().toLowerCase();
+
+/** "tendai.moyo@gmail.com" -> "t•••@gmail.com" */
+export function maskEmail(s: string) {
+  const [local = "", domain = ""] = s.trim().split("@");
+  return `${local.slice(0, 1)}•••@${domain}`;
+}
 
 export function maskNumber(s: string) {
   const c = cleanPhone(s);

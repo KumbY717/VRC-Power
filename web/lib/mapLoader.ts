@@ -84,12 +84,12 @@ export async function themedStyle() {
   return themeStyle(await fetchStyle(), readPalette());
 }
 
-/** Calls `fn` when the app switches between light and dark. Returns a function that stops listening. */
+/** Calls `fn` when the app switches between light and dark, or between the Joy and Deep styles. Returns a function that stops listening. */
 export function watchTheme(fn: () => void): () => void {
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
   mq.addEventListener("change", fn);
   const mo = new MutationObserver(fn);
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-style", "data-contrast", "class"] });
   return () => {
     mq.removeEventListener("change", fn);
     mo.disconnect();

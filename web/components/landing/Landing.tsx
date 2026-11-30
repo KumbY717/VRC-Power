@@ -182,7 +182,7 @@ export default function Landing({
       </section>
 
       <footer className="border-t border-line px-4 py-8 text-center text-sm text-muted">
-        <div className="mb-3 flex justify-center"><Logo /></div>
+        <div className="mb-3 flex justify-center"><Logo size="lg" /></div>
         <p>VRC Power · Zimbabwe</p>
         <p className="mt-1 text-xs">Credits are non-transferable store credit for VRC Power services.</p>
       </footer>

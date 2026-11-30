@@ -5,16 +5,26 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { USER } from "./mock";
+import "@/styles/deep.css";
+import "@/styles/vrc.css";
 
 export type Theme = "dark" | "light";
+/** Joy = the playful olive look. Deep = the sleek dark-gradient look. VRC = the logo's navy and gold, with a metallic feel. Colours and shading only. */
+export type Style = "joy" | "deep" | "vrc";
 export type TextSize = "normal" | "large";
 export type Lang = "en" | "sn" | "nd";
-export type MethodType = "ecocash" | "onemoney";
+export type MethodType = "ecocash" | "innbucks";
 export type Method = { id: string; type: MethodType; number: string };
-export type Profile = { name: string; phone: string; email: string; avatar: number };
+/** `photo` is the Google profile photo (if they signed in with Google); `usePhoto` is whether to show it instead of a cartoon avatar. */
+export type Profile = { name: string; phone: string; email: string; avatar: number; photo: string; usePhoto: boolean };
+/** The picture to show for this person: their Google photo unless they chose a cartoon avatar, else null. */
+export const profilePhoto = (p: Profile): string | null => (p.photo && p.usePhoto ? p.photo : null);
 export type Notify = { reminders: boolean; receipts: boolean; promos: boolean };
 
 type Data = {
+  /** 2 = Deep light is the default look. Settings saved before that (no number) move to it once. */
+  prefsVersion: number;
+  style: Style;
   theme: Theme;
   contrast: boolean;
   textSize: TextSize;
@@ -26,12 +36,14 @@ type Data = {
 };
 
 const DEFAULT: Data = {
-  theme: "dark",
+  prefsVersion: 2,
+  style: "deep",
+  theme: "light",
   contrast: false,
   textSize: "normal",
   lang: "en",
   notify: { reminders: true, receipts: true, promos: false },
-  profile: { name: USER.name, phone: USER.phone, email: "", avatar: 0 },
+  profile: { name: USER.name, phone: USER.phone, email: "", avatar: 0, photo: "", usePhoto: true },
   methods: [{ id: "m1", type: "ecocash", number: "0771234567" }],
   defaultMethodId: "m1",
 };
@@ -44,11 +56,15 @@ function merge(raw: unknown): Data {
   const methods = Array.isArray(r.methods)
     ? r.methods.filter(
         (m): m is Method =>
-          !!m && typeof m.id === "string" && (m.type === "ecocash" || m.type === "onemoney") && typeof m.number === "string"
+          !!m && typeof m.id === "string" && (m.type === "ecocash" || m.type === "innbucks") && typeof m.number === "string"
       )
     : DEFAULT.methods;
+  // settings from before version 2 get the new default look once; after that the person's own choice is kept
+  const current = typeof r.prefsVersion === "number" && r.prefsVersion >= 2;
   return {
-    theme: r.theme === "light" ? "light" : "dark",
+    prefsVersion: 2,
+    style: current ? (r.style === "joy" ? "joy" : r.style === "vrc" ? "vrc" : "deep") : "deep",
+    theme: current ? (r.theme === "dark" ? "dark" : "light") : "light",
     contrast: !!r.contrast,
     textSize: r.textSize === "large" ? "large" : "normal",
     lang: r.lang === "sn" || r.lang === "nd" ? r.lang : "en",
@@ -60,7 +76,7 @@ function merge(raw: unknown): Data {
 }
 
 type Ctx = Data & {
-  set: (patch: Partial<Pick<Data, "theme" | "contrast" | "textSize" | "lang">>) => void;
+  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "textSize" | "lang">>) => void;
   setNotify: (key: keyof Notify, value: boolean) => void;
   updateProfile: (p: Partial<Profile>) => void;
   addMethod: (type: MethodType, number: string) => Method;
@@ -97,10 +113,11 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const el = document.documentElement;
     el.dataset.theme = data.theme;
+    el.dataset.style = data.style;
     if (data.contrast) el.dataset.contrast = "high";
     else delete el.dataset.contrast;
     el.style.fontSize = data.textSize === "large" ? "18.5px" : "";
-  }, [data.theme, data.contrast, data.textSize]);
+  }, [data.style, data.theme, data.contrast, data.textSize]);
 
   const set = useCallback((patch: Parameters<Ctx["set"]>[0]) => setData((d) => ({ ...d, ...patch })), []);
   const setNotify = useCallback(

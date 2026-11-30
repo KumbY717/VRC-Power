@@ -18,21 +18,30 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f1410",
+  themeColor: "#e4ebee",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
 };
 
+// Runs before the first paint, so a saved Joy/Deep/VRC, dark/light, contrast or text-size choice never flashes the
+// default look first. It only reads this browser's saved settings (see lib/account.tsx). If you add a strict
+// Content-Security-Policy later, this inline script needs a nonce or hash.
+const PREPAINT = `(function(){try{var d=JSON.parse(localStorage.getItem("vrc-account-v1")||"null");if(!d)return;var e=document.documentElement;if(d.prefsVersion>=2){e.dataset.style=d.style==="joy"?"joy":d.style==="vrc"?"vrc":"deep";e.dataset.theme=d.theme==="dark"?"dark":"light";}if(d.contrast)e.dataset.contrast="high";if(d.textSize==="large")e.style.fontSize="18.5px";}catch(x){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      data-theme="dark"
+      data-theme="light"
+      data-style="deep"
       suppressHydrationWarning
       className={`${baloo.variable} ${jakarta.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PREPAINT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

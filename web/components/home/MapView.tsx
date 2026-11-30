@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LocateFixed, Minus, Plus, RefreshCw } from "lucide-react";
 import type { Map as MlMap } from "maplibre-gl";
 import NearbyList from "./NearbyList";
+import Avatar from "@/components/shared/Avatar";
+import { profilePhoto, useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 import { distanceM, metersPerPixel } from "@/lib/geo";
 import { useLocation } from "@/lib/location";
@@ -17,6 +19,8 @@ type Props = {
   onSelect: (id: string | null) => void;
   insetTop: number;
   insetBottom: number;
+  /** The directions line to draw (longitude, latitude pairs). `fit` changes when the map should zoom to show all of it. */
+  route?: { coords: [number, number][]; fit: number } | null;
 };
 
 const HIDDEN = "translate3d(-9999px, -9999px, 0)";
@@ -27,24 +31,28 @@ function chipClass(s: Station) {
   return readyCount(s) > 0 ? "bg-lime text-ink" : "bg-warn text-ink";
 }
 
-export default function MapView({ stations, selectedId, onSelect, insetTop, insetBottom }: Props) {
+export default function MapView({ stations, selectedId, onSelect, insetTop, insetBottom, route = null }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const pins = useRef(new Map<string, HTMLDivElement>());
   const userEl = useRef<HTMLDivElement | null>(null);
   const ringEl = useRef<HTMLSpanElement | null>(null);
+  const routeCase = useRef<SVGPathElement | null>(null);
+  const routeLine = useRef<SVGPathElement | null>(null);
+  const didAutoCenter = useRef(false);
   const wantCenter = useRef(false);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
   const [zoom, setZoom] = useState(12);
   const [tileProblem, setTileProblem] = useState(false);
   const { pos, state: locState, message: locMessage, locate } = useLocation();
+  const { profile } = useAccount();
 
   // the latest values, readable from map event handlers without re-creating the map
-  const latest = useRef({ stations, pos, insetTop, insetBottom });
+  const latest = useRef({ stations, pos, insetTop, insetBottom, route: route?.coords ?? null });
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
-    latest.current = { stations, pos, insetTop, insetBottom };
+    latest.current = { stations, pos, insetTop, insetBottom, route: route?.coords ?? null };
     onSelectRef.current = onSelect;
   });
 
@@ -72,6 +80,22 @@ export default function MapView({ stations, selectedId, onSelect, insetTop, inse
         }
       } else u.style.transform = HIDDEN;
     }
+    // the directions line: projected point by point, thinned out when it is very long
+    const line = latest.current.route;
+    let d = "";
+    if (line && line.length > 1) {
+      const stride = Math.max(1, Math.ceil(line.length / 1200));
+      for (let i = 0; i < line.length; i += stride) {
+        const p = map.project(line[i]);
+        d += `${i === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+      }
+      if ((line.length - 1) % stride !== 0) {
+        const p = map.project(line[line.length - 1]);
+        d += `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+      }
+    }
+    routeCase.current?.setAttribute("d", d);
+    routeLine.current?.setAttribute("d", d);
   }, []);
 
   // create the map
@@ -123,6 +147,7 @@ export default function MapView({ stations, selectedId, onSelect, insetTop, inse
           loaded = true;
           map.resize();
           fitInitial(map, latest.current);
+          if (latest.current.pos) didAutoCenter.current = true; // already framed with them in it
           setStatus("ready");
           place();
         });
@@ -149,7 +174,37 @@ export default function MapView({ stations, selectedId, onSelect, insetTop, inse
   // keep pins and the position dot in step with the data
   useEffect(() => {
     place();
-  }, [stations, pos, status, zoom, place]);
+  }, [stations, pos, status, zoom, route, place]);
+
+  // new directions: zoom out so the whole route (you to the station) is in view
+  const fitId = route?.fit;
+  useEffect(() => {
+    const map = mapRef.current;
+    const line = latest.current.route;
+    if (!map || status !== "ready" || !line || line.length < 2) return;
+    const lngs = line.map((p) => p[0]);
+    const lats = line.map((p) => p[1]);
+    const h = map.getContainer().clientHeight;
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: Math.min(insetTop + 30, h * 0.35), bottom: Math.min(insetBottom + 30, h * 0.45), left: 50, right: 50 }, maxZoom: 17, duration: 400 }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitId, status]);
+
+  // the first time a position arrives after the map is up (they just said yes), show them where they are
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!pos || !map || status !== "ready" || didAutoCenter.current) return;
+    didAutoCenter.current = true;
+    if (wantCenter.current) return; // the locate button is already doing it
+    if (!latest.current.stations.some((s) => distanceM(s, pos) < 40_000)) return; // far from every station: leave the view alone
+    map.easeTo({ center: [pos.lng, pos.lat], zoom: Math.max(map.getZoom(), 14), padding: { top: insetTop, bottom: insetBottom, left: 0, right: 0 }, duration: 450 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, status]);
 
   // selecting a station brings it into the visible part of the map
   useEffect(() => {
@@ -217,10 +272,23 @@ export default function MapView({ stations, selectedId, onSelect, insetTop, inse
 
       {/* station pins and the "you are here" dot sit on top of the map and follow it */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ opacity: status === "ready" ? 1 : 0 }}>
+        {/* the directions line: a white edge under a blue line so it shows on any map colour */}
+        <svg className="absolute inset-0 h-full w-full" style={{ zIndex: 1 }} aria-hidden="true">
+          <path ref={routeCase} fill="none" stroke="#ffffff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" opacity="0.95" />
+          <path ref={routeLine} fill="none" style={{ stroke: "var(--sky)" }} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+
         {pos && (
-          <div ref={userEl} className="absolute left-0 top-0" style={{ transform: HIDDEN, zIndex: 2 }}>
+          <div ref={userEl} className="absolute left-0 top-0" style={{ transform: HIDDEN, zIndex: 4 }}>
             <span ref={ringEl} className="absolute rounded-full border border-sky/50 bg-sky/15" />
             <span className="absolute -left-[7px] -top-[7px] h-3.5 w-3.5 rounded-full border-2 border-white bg-sky" />
+            {/* the person's own picture in a bubble just above the dot */}
+            <div className="absolute bottom-[10px] left-0 -translate-x-1/2" style={{ width: 42, height: 42 }} aria-hidden="true">
+              <div className="relative rounded-full border-[3px] border-white bg-white shadow-card">
+                <Avatar id={profile.avatar} size={36} src={profilePhoto(profile)} />
+              </div>
+              <span className="absolute left-1/2 top-full -mt-[5px] h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-b-[3px] border-r-[3px] border-white bg-white" />
+            </div>
           </div>
         )}
 

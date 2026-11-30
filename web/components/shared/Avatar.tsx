@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { cn } from "@/lib/cn";
+
 type Look = { bg: string; eyes: "dots" | "wink" | "lines"; mouth: "smile" | "open" | "flat" };
 
 const SET: Look[] = [
@@ -11,8 +16,24 @@ const SET: Look[] = [
 
 export const AVATAR_COUNT = SET.length;
 
-/** Flat cartoon avatars. `id` picks one of six. */
-export default function Avatar({ id, size = 48, className }: { id: number; size?: number; className?: string }) {
+/** Flat cartoon avatars. `id` picks one of six. With `src` (a Google profile photo) the photo is shown instead. */
+export default function Avatar({ id, size = 48, className, src }: { id: number; size?: number; className?: string; src?: string | null }) {
+  const [broken, setBroken] = useState(false);
+  if (src && !broken) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className={cn("shrink-0 rounded-full object-cover", className)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   const a = SET[((id % SET.length) + SET.length) % SET.length];
   const ink = "#0b0d0a";
   return (
