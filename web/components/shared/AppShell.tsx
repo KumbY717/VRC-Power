@@ -18,6 +18,7 @@ import OverdueNotice from "@/components/rental/OverdueNotice";
 import ScanScreen, { ScanRequest } from "@/components/scan/ScanScreen";
 import BottomBar, { Tab } from "./BottomBar";
 import Backdrop from "./Backdrop";
+import Warmup from "./Warmup";
 import { TabPanels } from "./Motion";
 import Mascot from "./Mascot";
 import PeopleProvider from "@/components/people/PeopleProvider";
@@ -37,6 +38,9 @@ import { RULES } from "@/lib/mock";
 import { AppProvider, useApp } from "@/lib/store";
 
 const TAB_ORDER = ["home", "explore", "people", "account"] as const;
+// built quietly a moment after start, while idle, so opening them is instant; the map keeps its size while it is out of sight
+const WARM = ["explore"] as const;
+const KEEP = ["home"] as const;
 
 /** The bottom bar for customers: it knows about unread messages, and steps aside while a chat is open on a phone. */
 function CustomerBar({ tab, onTab, onScan }: { tab: Tab; onTab: (t: Tab) => void; onScan: () => void }) {
@@ -122,10 +126,13 @@ function CustomerApp() {
   return (
     <PeopleProvider onOpenTarget={(k, id) => openPage(k, id)} onOpenPeople={openPeople} onToast={setToast}>
       <Backdrop tab={tab} />
+      <Warmup />
       {/* every screen stays mounted once opened, so the map and each tab keep their place; they slide past each other */}
       <TabPanels
         order={TAB_ORDER}
         tab={shownTab}
+        warm={WARM}
+        keepSize={KEEP}
         panels={{
           home: (
             <HomeScreen

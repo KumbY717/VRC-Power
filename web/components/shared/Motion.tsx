@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 export type TabItem<T extends string> = { id: T; label: React.ReactNode; icon?: React.ReactNode; disabled?: boolean; title?: string };
@@ -20,6 +20,8 @@ export function useGlide<T extends HTMLElement>(selector: string, watch: unknown
   const measure = useCallback(() => {
     const el = wrap.current?.querySelector<HTMLElement>(selector);
     if (!el) return setBox(null);
+    // a screen that is not showing has no size: wait until it does, so the highlight never flies in from nothing
+    if (el.offsetWidth === 0 && el.offsetHeight === 0) return;
     const next = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
     setBox((b) => (b && b.x === next.x && b.y === next.y && b.w === next.w && b.h === next.h ? b : next));
   }, [selector]);
@@ -32,12 +34,15 @@ export function useGlide<T extends HTMLElement>(selector: string, watch: unknown
     ro.observe(root);
     root.querySelectorAll("button, a").forEach((b) => ro.observe(b));
     void document.fonts?.ready.then(measure);
-    const raf = requestAnimationFrame(() => setArmed(true));
-    return () => {
-      ro.disconnect();
-      cancelAnimationFrame(raf);
-    };
+    return () => ro.disconnect();
   }, [measure, watch]);
+  // turn the glide on only once the first real position is in place
+  const placed = box !== null;
+  useEffect(() => {
+    if (!placed || armed) return;
+    const raf = requestAnimationFrame(() => setArmed(true));
+    return () => cancelAnimationFrame(raf);
+  }, [placed, armed]);
 
   const style: React.CSSProperties = box ? { transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: box.h, opacity: 1 } : { opacity: 0 };
   return { wrap, box, style, armed };
@@ -175,7 +180,21 @@ const Hold = memo(function Hold({ children }: { children: React.ReactNode; froze
  * a screen that is out of sight is taken out of layout and paint altogether (display: none) and is not re-rendered when its
  * parent is. The one on show has no transform at all, so pop-ups inside it still stick to the real screen.
  */
-export function TabPanels<T extends string>({ order, tab, panels }: { order: readonly T[]; tab: T; panels: Partial<Record<T, React.ReactNode>> }) {
+export function TabPanels<T extends string>({
+  order,
+  tab,
+  panels,
+  warm,
+  keepSize,
+}: {
+  order: readonly T[];
+  tab: T;
+  panels: Partial<Record<T, React.ReactNode>>;
+  /** screens to build quietly in the background a moment after start (while the phone is idle), so their first visit is instant */
+  warm?: readonly T[];
+  /** screens that must keep their size while out of sight (the map): they are parked off-screen, not taken out of layout */
+  keepSize?: readonly T[];
+}) {
   const [st, setSt] = useState<{ cur: T; prev: T | null; dir: 1 | -1; seen: Set<T> }>({ cur: tab, prev: null, dir: 1, seen: new Set([tab]) });
   if (tab !== st.cur) setSt({ cur: tab, prev: st.cur, dir: order.indexOf(tab) > order.indexOf(st.cur) ? 1 : -1, seen: new Set(st.seen).add(tab) });
   useEffect(() => {
@@ -184,19 +203,35 @@ export function TabPanels<T extends string>({ order, tab, panels }: { order: rea
     return () => clearTimeout(t);
   }, [st.cur, st.prev]);
 
-  // a screen that was display:none has no size; tell anything that measures itself (the map) that it has one again
+  // build the warm screens one at a time, each in its own idle moment, as an interruptible (low priority) render
+  const [warmed, setWarmed] = useState<ReadonlySet<T>>(() => new Set());
   useEffect(() => {
-    if (st.prev === null) return;
-    const f = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-    return () => cancelAnimationFrame(f);
-  }, [st.cur, st.prev]);
+    if (!warm || warm.length === 0) return;
+    let cancelled = false;
+    let handle = 0;
+    let i = 0;
+    const idle = (fn: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : window.setTimeout(fn, 400));
+    const next = () => {
+      if (cancelled || i >= warm.length) return;
+      const id = warm[i++];
+      startTransition(() => setWarmed((w) => new Set(w).add(id)));
+      handle = idle(next);
+    };
+    const start = window.setTimeout(() => (handle = idle(next)), 1800); // after the first screen has settled
+    return () => {
+      cancelled = true;
+      window.clearTimeout(start);
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+    };
+  }, [warm]);
 
   const moving = st.prev !== null;
   return (
     <>
       {order.map((id) => {
         const node = panels[id];
-        if (node === undefined || !st.seen.has(id)) return null;
+        if (node === undefined || !(st.seen.has(id) || warmed.has(id))) return null;
         const on = id === st.cur;
         const leaving = moving && id === st.prev;
         const visible = on || leaving;
@@ -205,7 +240,8 @@ export function TabPanels<T extends string>({ order, tab, panels }: { order: rea
             key={id}
             aria-hidden={!on}
             inert={!on}
-            className={cn("absolute inset-0", !visible && "hidden", leaving && "pointer-events-none", leaving && (st.dir > 0 ? "pane-out-l" : "pane-out-r"), on && moving && (st.dir > 0 ? "pane-in-r" : "pane-in-l"))}
+            data-parked={visible ? undefined : ""}
+            className={cn("absolute inset-0", !visible && (keepSize?.includes(id) ? "park-away" : "hidden"), leaving && "pointer-events-none", leaving && (st.dir > 0 ? "pane-out-l" : "pane-out-r"), on && moving && (st.dir > 0 ? "pane-in-r" : "pane-in-l"))}
           >
             <Hold frozen={!visible}>{node}</Hold>
           </div>

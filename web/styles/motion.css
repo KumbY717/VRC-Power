@@ -464,3 +464,16 @@ html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-b
   -webkit-mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 1.000) 40%, rgb(0 0 0 / 0.972) 46%, rgb(0 0 0 / 0.896) 52%, rgb(0 0 0 / 0.784) 58%, rgb(0 0 0 / 0.648) 64%, rgb(0 0 0 / 0.500) 70%, rgb(0 0 0 / 0.352) 76%, rgb(0 0 0 / 0.216) 82%, rgb(0 0 0 / 0.104) 88%, rgb(0 0 0 / 0.028) 94%, rgb(0 0 0 / 0.000) 100%);
   mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 1.000) 40%, rgb(0 0 0 / 0.972) 46%, rgb(0 0 0 / 0.896) 52%, rgb(0 0 0 / 0.784) 58%, rgb(0 0 0 / 0.648) 64%, rgb(0 0 0 / 0.500) 70%, rgb(0 0 0 / 0.352) 76%, rgb(0 0 0 / 0.216) 82%, rgb(0 0 0 / 0.104) 88%, rgb(0 0 0 / 0.028) 94%, rgb(0 0 0 / 0.000) 100%);
 }
+
+/* a screen that is out of sight (kept alive so it comes back instantly) does no animation work at all */
+[data-parked],
+[data-parked] * {
+  animation-play-state: paused !important;
+}
+
+/* a screen that must keep its size while out of sight (the map) waits far off to the side. Not "visibility: hidden": the map's
+   pins set their own visibility, which would show straight through it onto the other tabs. */
+.park-away {
+  transform: translate3d(-150vw, 0, 0);
+  pointer-events: none;
+}
