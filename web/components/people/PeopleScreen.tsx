@@ -1,5 +1,6 @@
 "use client";
 
+import { SlideSwap, SlidingTabs } from "@/components/shared/Motion";
 import { useEffect, useState } from "react";
 import { Home, MessageCircle, UserPlus } from "lucide-react";
 import ChatView from "./ChatView";
@@ -116,21 +117,30 @@ export default function PeopleScreen({
             </div>
           </div>
           <div className="mx-auto max-w-6xl">
-            <div className="inline-flex rounded-full border-2 border-line p-0.5" role="group" aria-label="People sections">
-              {tabs.map((t) => (
-                <button key={t.id} onClick={() => setSection(t.id)} aria-pressed={section === t.id} className={cn("relative inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold", section === t.id ? "bg-lime text-ink" : "text-muted hover:text-fg")}>
-                  {t.label}
-                  {t.badge > 0 && <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold leading-none", section === t.id ? "bg-ink text-lime" : "bg-bad text-ink")} aria-label={`${t.badge} new`}>{t.badge > 9 ? "9+" : t.badge}</span>}
-                </button>
-              ))}
-            </div>
+            <SlidingTabs
+              variant="pill"
+              label="People sections"
+              value={section}
+              onChange={setSection}
+              items={tabs.map((t) => ({
+                id: t.id,
+                label: (
+                  <>
+                    {t.label}
+                    {t.badge > 0 && <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold leading-none transition-colors", section === t.id ? "bg-ink text-lime" : "bg-bad text-ink")} aria-label={`${t.badge} new`}>{t.badge > 9 ? "9+" : t.badge}</span>}
+                  </>
+                ),
+              }))}
+            />
           </div>
         </div>
       )}
 
       <div className="min-h-0 flex-1">
-        {section === "chats" ? (
-          <div className={cn("mx-auto grid h-full max-w-6xl md:grid-cols-[22rem_minmax(0,1fr)] md:gap-4 md:px-4", !immersive && "md:pb-24")}>
+        <SlideSwap fill index={section === "chats" ? 0 : section === "friends" ? 1 : 2}>
+          {[
+          (
+          <div key="chats" className={cn("mx-auto grid h-full max-w-6xl md:grid-cols-[22rem_minmax(0,1fr)] md:gap-4 md:px-4", !immersive && "md:pb-24")}>
             <div className={cn("min-h-0 overflow-y-auto px-3 pb-36 pt-1 md:px-0 md:pb-4", chat && "hidden md:block")}>
               {people.chats && threads.length === 0 ? (
                 <div className="m-3 space-y-3 rounded-3xl border-2 border-dashed border-line p-6 text-center text-sm text-muted">
@@ -139,23 +149,29 @@ export default function PeopleScreen({
                   <button onClick={() => setSection("friends")} className="rounded-full bg-lime px-5 py-2.5 text-sm font-bold text-ink">Add friends</button>
                 </div>
               ) : (
-                <ul className="space-y-0.5">{threads.map((t) => <ThreadRow key={t.key} t={t} active={t.key === chat} onClick={() => setChat(t.key)} />)}</ul>
+                <ul className="stagger space-y-0.5">{threads.map((t) => <ThreadRow key={t.key} t={t} active={t.key === chat} onClick={() => setChat(t.key)} />)}</ul>
               )}
               {!people.chats && <p className="p-4 text-sm text-muted">Loading…</p>}
             </div>
             <div className={cn("min-h-0 overflow-hidden md:rounded-3xl md:border md:border-line md:bg-surface", !chat && "hidden md:block")}>{chatPane}</div>
           </div>
-        ) : (
-          <div className="h-full overflow-y-auto px-4 pb-36 pt-3">
+          ),
+          (
+          <div key="friends" className="h-full overflow-y-auto px-4 pb-36 pt-3">
             <div className="mx-auto max-w-2xl">
-              {section === "friends" ? (
-                <FriendsPanel key={friendsTab} start={friendsTab} onToast={onToast} onMessage={(id) => openChat(`u:${id}`)} />
-              ) : (
-                <FamilyPanel onToast={onToast} onOpenEvent={(id) => onOpenTarget("event", id)} onChat={openChat} />
-              )}
+              <FriendsPanel key={friendsTab} start={friendsTab} onToast={onToast} onMessage={(id) => openChat(`u:${id}`)} />
             </div>
           </div>
-        )}
+          ),
+          (
+          <div key="family" className="h-full overflow-y-auto px-4 pb-36 pt-3">
+            <div className="mx-auto max-w-2xl">
+              <FamilyPanel onToast={onToast} onOpenEvent={(id) => onOpenTarget("event", id)} onChat={openChat} />
+            </div>
+          </div>
+          ),
+          ]}
+        </SlideSwap>
       </div>
     </div>
   );

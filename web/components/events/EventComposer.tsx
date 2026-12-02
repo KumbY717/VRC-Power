@@ -1,5 +1,6 @@
 "use client";
 
+import { useClosing } from "@/components/shared/Motion";
 import { useEffect, useRef, useState } from "react";
 import { Crosshair, MapPin, Trash2, Users, X } from "lucide-react";
 import LocationPicker from "@/components/map/LocationPicker";
@@ -33,7 +34,7 @@ export default function EventComposer({
   event,
   day,
   defaultVisibility,
-  onClose,
+  onClose: onCloseNow,
   onDone,
   onToast,
 }: {
@@ -47,6 +48,7 @@ export default function EventComposer({
   onDone: (id: string, deleted: boolean) => void;
   onToast: (m: string) => void;
 }) {
+  const { closing, close: onClose } = useClosing(onCloseNow);
   const { savePersonal, deletePersonal, now } = useEvents();
   const { places } = usePlaces();
   const { pos } = useLocation();
@@ -149,7 +151,7 @@ export default function EventComposer({
   const field = "w-full rounded-2xl border-2 border-line bg-bg px-4 py-3 text-sm outline-none focus:border-lime";
   const label = "mb-1 block text-xs font-bold uppercase tracking-wider text-muted";
   return (
-    <div className="anim-fade fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
+    <div className={`${closing ? "anim-fade-out" : "anim-fade"} fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-3 sm:items-center`} onClick={onClose}>
       <form
         ref={box as unknown as React.RefObject<HTMLFormElement>}
         tabIndex={-1}
@@ -158,7 +160,7 @@ export default function EventComposer({
         role="dialog"
         aria-modal="true"
         aria-label={event ? "Change your event" : "Add your own event"}
-        className="anim-sheet max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-line bg-surface p-5 shadow-card outline-none"
+        className={`${closing ? "anim-sheet-out" : "anim-sheet"} max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-line bg-surface p-5 shadow-card outline-none`}
       >
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-heading text-2xl font-bold">{event ? "Change your event" : "Add your own event"}</h2>

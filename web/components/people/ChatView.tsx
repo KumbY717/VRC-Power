@@ -45,6 +45,8 @@ export default function ChatView({
   const last = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
+  const old = useRef<Set<string>>(new Set()); // what was there when the chat opened: only later arrivals pop in
+  const opened = useRef(false);
   const reloadChats = people.reloadChats;
 
   const merge = useCallback((incoming: MessageDto[]) => {
@@ -68,7 +70,11 @@ export default function ChatView({
         return;
       }
       setError("");
-      if (initial) setHead(r.data.thread);
+      if (initial) {
+        setHead(r.data.thread);
+        old.current = new Set(r.data.messages.map((m) => m.id));
+        opened.current = true;
+      }
       merge(r.data.messages);
       if (r.data.messages.some((m) => !m.mine) || initial) void reloadChats();
     },
@@ -80,6 +86,8 @@ export default function ChatView({
     setMsgs([]);
     setHead(null);
     last.current = 0;
+    old.current = new Set();
+    opened.current = false;
     stick.current = true;
     void load(true);
     const t = setInterval(() => document.visibilityState === "visible" && void load(false), POLL_MS);
@@ -157,7 +165,7 @@ export default function ChatView({
       day = d;
       rows.push(<li key={`d${m.id}`} className="py-1 text-center text-[11px] font-bold uppercase tracking-wide text-muted">{d}</li>);
     }
-    rows.push(<ChatMessage key={m.id} m={m} showName={!!family} onEvent={onEvent} onPlace={onPlace} onStation={onStation} onZoom={setZoom} onProfile={people.openProfile} />);
+    rows.push(<ChatMessage key={m.id} m={m} showName={!!family} onEvent={onEvent} onPlace={onPlace} onStation={onStation} onZoom={setZoom} onProfile={people.openProfile} fresh={opened.current && !old.current.has(m.id)} />);
   }
 
   return (

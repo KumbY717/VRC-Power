@@ -78,12 +78,12 @@ export default function EventPage({
         onClick={() => hasPoster && setZoom(true)}
         disabled={!hasPoster}
         aria-label={hasPoster ? "View the poster full size" : undefined}
-        className={cn("block h-48 w-full overflow-hidden rounded-3xl border border-line bg-raised md:h-60", hasPoster && "cursor-zoom-in")}
+        className={cn("fade-end mb-0 block h-48 w-full overflow-hidden rounded-3xl bg-raised md:h-60", hasPoster && "cursor-zoom-in")}
       >
         <EventPoster event={event} titleOnPlaceholder={false} />
       </button>
 
-      <div>
+      <div className="relative -mt-6">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-1"><CategoryIcon category={event.category} size={13} /> {categoryLabel(event.category)}</span>
           {ph === "live" && <span className="rounded-full bg-lime px-3 py-1 text-ink">On now</span>}

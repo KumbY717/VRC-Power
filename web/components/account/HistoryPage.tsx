@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Clock, Gift, Plus, ShoppingBag, Users, X } from "lucide-react";
 import Mascot from "@/components/shared/Mascot";
+import { SlidingTabs } from "@/components/shared/Motion";
 import SubPage from "@/components/shared/SubPage";
 import { cn } from "@/lib/cn";
 import { Txn, TxnKind, useApp } from "@/lib/store";
@@ -94,22 +95,7 @@ export default function HistoryPage({ onBack }: { onBack: () => void }) {
 
   return (
     <SubPage title="History" onBack={onBack}>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            role="tab"
-            aria-selected={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              "rounded-full border px-4 py-2 text-sm font-bold",
-              filter === f.id ? "border-lime bg-lime text-ink" : "border-line bg-surface"
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <SlidingTabs label="Filter" items={FILTERS} value={filter} onChange={setFilter} className="!flex-wrap" />
 
       {groups.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-12 text-center">
@@ -120,7 +106,7 @@ export default function HistoryPage({ onBack }: { onBack: () => void }) {
       )}
 
       {groups.map(([date, items]) => (
-        <section key={date} className="space-y-2">
+        <section key={date} className="list-in space-y-2">
           <h3 className="text-sm font-bold uppercase tracking-wider text-muted">{date}</h3>
           {items.map((t) => (
             <button

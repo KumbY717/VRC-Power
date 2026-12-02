@@ -1,5 +1,6 @@
 "use client";
 
+import { useClosing } from "@/components/shared/Motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Camera, MapPin, MessageCircle, X } from "lucide-react";
 import RelationButtons from "./RelationButtons";
@@ -16,7 +17,7 @@ import { useNow } from "@/lib/store";
 /** Someone's profile card: who they are, how you're connected, their recent memories and (for friends) what they are going to. */
 export default function ProfileSheet({
   id,
-  onClose,
+  onClose: onCloseNow,
   onToast,
   onOpenTarget,
   onMessage,
@@ -27,6 +28,7 @@ export default function ProfileSheet({
   onOpenTarget: (kind: "event" | "place", id: string) => void;
   onMessage: (id: string) => void;
 }) {
+  const { closing, close: onClose } = useClosing(onCloseNow);
   const people = usePeople();
   const now = useNow(60_000);
   const [data, setData] = useState<PersonProfileDto | null>(null);
@@ -53,7 +55,7 @@ export default function ProfileSheet({
 
   const p = data?.person;
   return (
-    <div className="anim-fade fixed inset-0 z-[88] flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
+    <div className={`${closing ? "anim-fade-out" : "anim-fade"} fixed inset-0 z-[88] flex items-end justify-center bg-black/50 p-3 sm:items-center`} onClick={onClose}>
       <div
         ref={box}
         tabIndex={-1}
@@ -61,7 +63,7 @@ export default function ProfileSheet({
         aria-modal="true"
         aria-label={p ? `${p.name}'s profile` : "Profile"}
         onClick={(e) => e.stopPropagation()}
-        className="anim-sheet max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-line bg-surface p-5 shadow-card outline-none"
+        className={`${closing ? "anim-sheet-out" : "anim-sheet"} max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-line bg-surface p-5 shadow-card outline-none`}
       >
         <div className="flex items-start gap-4">
           {p ? <Avatar id={p.tone} size={64} /> : <span className="h-16 w-16 rounded-full bg-raised" />}

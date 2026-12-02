@@ -105,13 +105,13 @@ export default function FriendsPanel({ start, onToast, onMessage }: { start: Fri
       </form>
 
       <Tabs<FriendsTab> tabs={tabs} value={tab} onChange={setTab} label="Friends sections" idPrefix="friends" />
-      <div role="tabpanel" id="friends-panel" aria-labelledby={`friends-${tab}`} className="space-y-3">
+      <div role="tabpanel" id="friends-panel" aria-labelledby={`friends-${tab}`} key={tab} className="list-in space-y-3">
         {!s && <p className="text-sm text-muted">Loading…</p>}
-        {s && tab === "friends" && (s.friends.length ? <ul className="space-y-2">{s.friends.map((p) => <Row key={p.id} p={p} onMessage={onMessage} />)}</ul> : empty("No friends yet. Share your tag, or add someone with theirs."))}
+        {s && tab === "friends" && (s.friends.length ? <ul className="stagger space-y-2">{s.friends.map((p) => <Row key={p.id} p={p} onMessage={onMessage} />)}</ul> : empty("No friends yet. Share your tag, or add someone with theirs."))}
         {s && tab === "requests" && (
           <>
             {s.incoming.length > 0 && (
-              <ul className="space-y-2">
+              <ul className="stagger space-y-2">
                 {s.incoming.map((p) => (
                   <Row key={p.id} p={p}>
                     <span className="flex shrink-0 gap-1.5">
@@ -125,7 +125,7 @@ export default function FriendsPanel({ start, onToast, onMessage }: { start: Fri
             {s.outgoing.length > 0 && (
               <>
                 <p className="pt-1 text-xs font-bold uppercase tracking-wider text-muted">Waiting for them</p>
-                <ul className="space-y-2">
+                <ul className="stagger space-y-2">
                   {s.outgoing.map((p) => (
                     <Row key={p.id} p={p}>
                       <button onClick={() => void people.unfriend(p.id)} className="shrink-0 rounded-full border-2 border-line px-3 py-1.5 text-xs font-bold hover:border-lime">Take back</button>
@@ -137,8 +137,8 @@ export default function FriendsPanel({ start, onToast, onMessage }: { start: Fri
             {s.incoming.length === 0 && s.outgoing.length === 0 && empty("No requests right now.")}
           </>
         )}
-        {s && tab === "following" && (s.following.length ? <ul className="space-y-2">{s.following.map((p) => <Row key={p.id} p={p}><button onClick={() => void people.follow(p.id, false).then((r) => onToast(r.ok ? `Unfollowed ${p.name}` : r.reason))} className="shrink-0 rounded-full border-2 border-line px-3 py-1.5 text-xs font-bold hover:border-lime">Unfollow</button></Row>)}</ul> : empty("You're not following anyone yet. Tap a name on a memory or review to find people."))}
-        {s && tab === "followers" && (s.followers.length ? <ul className="space-y-2">{s.followers.map((p) => <Row key={p.id} p={p} />)}</ul> : empty("No followers yet. Post a memory at a place or event and people can follow you."))}
+        {s && tab === "following" && (s.following.length ? <ul className="stagger space-y-2">{s.following.map((p) => <Row key={p.id} p={p}><button onClick={() => void people.follow(p.id, false).then((r) => onToast(r.ok ? `Unfollowed ${p.name}` : r.reason))} className="shrink-0 rounded-full border-2 border-line px-3 py-1.5 text-xs font-bold hover:border-lime">Unfollow</button></Row>)}</ul> : empty("You're not following anyone yet. Tap a name on a memory or review to find people."))}
+        {s && tab === "followers" && (s.followers.length ? <ul className="stagger space-y-2">{s.followers.map((p) => <Row key={p.id} p={p} />)}</ul> : empty("No followers yet. Post a memory at a place or event and people can follow you."))}
       </div>
     </div>
   );

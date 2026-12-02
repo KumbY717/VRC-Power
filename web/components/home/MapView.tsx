@@ -583,16 +583,16 @@ export default function MapView({
                 style={{ width: cardW, visibility: "hidden", opacity: 0, transformOrigin: "50% 100%" }}
                 className="pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center text-left transition-[opacity,visibility] duration-150"
               >
-                <span className={cn("block w-full overflow-hidden rounded-2xl border-2 bg-surface shadow-card", sel ? "border-lime ring-2 ring-lime/40" : "border-line")}>
-                  <span className="relative block w-full overflow-hidden" style={{ height: wide ? 88 : 62 }}>
-                    <EventPoster event={e} titleOnPlaceholder={false} />
+                <span className={cn("relative block w-full overflow-hidden rounded-2xl border-2 bg-surface shadow-card", sel ? "border-lime ring-2 ring-lime/40" : "border-line")}>
+                  <span className="fade-card absolute inset-0 block [--fade-from:30%]"><EventPoster event={e} titleOnPlaceholder={false} /></span>
+                  <span className="relative block w-full" style={{ height: wide ? 90 : 64 }}>
                     <span className="absolute left-1.5 top-1.5 rounded-lg bg-bg/90 px-1.5 py-0.5 text-center text-[10px] font-bold leading-tight text-fg">
                       {b.top}
                       {b.bottom && <span className="block text-[9px] text-muted">{b.bottom}</span>}
                     </span>
                     {e.promoted && <span className="absolute right-1.5 top-1.5 rounded bg-black/65 px-1 py-px text-[8px] font-bold uppercase tracking-wide text-white">Promoted</span>}
                   </span>
-                  <span className="block px-2 py-1.5">
+                  <span className="relative block px-2 pb-1.5">
                     <span className={cn("block font-bold leading-tight", wide ? "line-clamp-2 text-xs" : "truncate text-[11px]")}>{e.title}</span>
                     <span className="mt-0.5 block truncate text-[11px] text-muted">{whenShort(e, eventsNow)}{wide && e.price ? ` · ${e.price}` : ""}</span>
                   </span>

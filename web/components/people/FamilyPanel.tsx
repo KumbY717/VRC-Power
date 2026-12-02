@@ -101,7 +101,7 @@ export default function FamilyPanel({ onToast, onOpenEvent, onChat }: { onToast:
   const invites = fs.invites.length > 0 && (
     <section aria-label="Family invites" className="space-y-2">
       <h3 className="font-heading text-lg font-bold">Invites</h3>
-      <ul className="space-y-2">
+      <ul className="stagger space-y-2">
         {fs.invites.map((i) => (
           <li key={i.familyId} className="flex items-center gap-3 rounded-2xl bg-raised/70 p-3">
             <Avatar id={i.from.tone} size={40} />
@@ -166,7 +166,7 @@ export default function FamilyPanel({ onToast, onOpenEvent, onChat }: { onToast:
 
       <section aria-label="Members" className="space-y-2">
         <h3 className="font-heading text-lg font-bold">Members</h3>
-        <ul className="space-y-2">
+        <ul className="stagger space-y-2">
           {fam.members.map((m) => (
             <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-raised/60 p-3">
               <button onClick={() => people.openProfile(m.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Open ${m.name}'s profile`}>
@@ -235,7 +235,7 @@ export default function FamilyPanel({ onToast, onOpenEvent, onChat }: { onToast:
         {plans.length === 0 ? (
           <p className="rounded-2xl border-2 border-dashed border-line p-5 text-center text-sm text-muted">No family plans yet. Add one and everyone sees it on their calendar.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="stagger space-y-2">
             {plans.map((e) => (
               <li key={e.id}>
                 <button onClick={() => onOpenEvent(e.id)} className="flex w-full items-center gap-3 rounded-2xl bg-raised/60 px-3 py-2.5 text-left hover:bg-raised">

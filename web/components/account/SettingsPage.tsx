@@ -123,7 +123,7 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
   return (
     <SubPage title="Settings" onBack={onBack}>
       <Tabs<Tab> tabs={session?.role === "customer" ? TABS : TABS.filter((t) => t.id !== "contact")} value={tab} onChange={setTab} label="Settings sections" idPrefix="settings" />
-      <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-${tab}`} className="space-y-4">
+      <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-${tab}`} key={tab} className="list-in space-y-4">
       {tab === "appearance" && (<>
       <Card title="Appearance">
         <div>
@@ -205,6 +205,9 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
             <Toggle checked={a.borders || a.contrast} onChange={(v) => a.set({ borders: v })} label="Show borders" />
           </Row>
         )}
+        <Row label="Background graphics" hint="Soft shapes behind the screens for a bit of depth. Turn off to save battery on an older phone.">
+          <Toggle checked={a.graphics} onChange={(v) => a.set({ graphics: v })} label="Background graphics" />
+        </Row>
         <Row label="High contrast" hint="Stronger borders and brighter text">
           <Toggle checked={a.contrast} onChange={(v) => a.set({ contrast: v })} label="High contrast" />
         </Row>

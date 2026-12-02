@@ -2,6 +2,7 @@
    Everything here is switched off for people who ask their phone for reduced motion. */
 
 @media (prefers-reduced-motion: no-preference) {
+
   html button:not(:disabled):not(.maplibregl-ctrl button),
   html [role="button"],
   html a[href][class*="rounded-"] {
@@ -14,19 +15,23 @@
       opacity 160ms ease,
       filter 160ms ease;
   }
+
   @media (hover: hover) {
+
     html button:not(:disabled):not(.maplibregl-ctrl button):hover,
     html [role="button"]:hover,
     html a[href][class*="rounded-"]:hover {
       transform: translateY(-1px) scale(1.025);
     }
   }
+
   html button:not(:disabled):not(.maplibregl-ctrl button):active,
   html [role="button"]:active,
   html a[href][class*="rounded-"]:active {
     transform: scale(0.95);
     transition-duration: 90ms;
   }
+
   /* sheets rise with a tiny overshoot */
   html .anim-sheet {
     animation: sheet-up 320ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
@@ -38,11 +43,13 @@
 :root {
   --edge: 1rem;
 }
+
 @media (min-width: 48rem) {
   :root {
     --edge: 1.5rem;
   }
 }
+
 @media (min-width: 80rem) {
   :root {
     --edge: 2rem;
@@ -64,15 +71,18 @@
   --glass-a: 84%;
   --glass-blur: 10px;
 }
+
 :root[data-contrast="high"] {
   --glass-a: 94%;
 }
+
 :root .map-glass.bg-surface {
   background-color: color-mix(in srgb, var(--surface) var(--glass-a), transparent);
   background-image: none;
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.15);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.15);
 }
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root .map-glass.bg-surface {
     background-color: var(--surface);
@@ -83,14 +93,14 @@
    on in Settings (or uses High contrast, which always keeps them). Text fields keep their outline so they stay easy to
    find, dashed "empty" boxes keep theirs, and a focused container shows its outline so keyboard users see where they are.
    Dividers inside a card (a line on one side only) are left alone. Glass has its own glass edges. */
-html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-borders="on"]):not([data-contrast="high"])
-  :is(.border, .border-2).border-line:not(input):not(select):not(textarea):not(.border-dashed):not(:focus-within) {
+html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-borders="on"]):not([data-contrast="high"]) :is(.border, .border-2).border-line:not(input):not(select):not(textarea):not(.border-dashed):not(:focus-within) {
   border-color: transparent;
 }
 
 
 /* ---------- Flow: shared glides, slides and rises (Explore first) ---------- */
 @media (prefers-reduced-motion: no-preference) {
+
   /* the highlight that glides between choices */
   .slide-glide {
     transition:
@@ -99,33 +109,358 @@ html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-b
       height 480ms cubic-bezier(0.22, 1, 0.36, 1),
       opacity 200ms ease;
   }
+
   /* a view swapping with another one: in from the side it belongs to, out the other way */
-  @keyframes pane-in-r { from { transform: translateX(22%); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes pane-in-l { from { transform: translateX(-22%); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes pane-out-l { from { transform: none; opacity: 1; } to { transform: translateX(-22%); opacity: 0; } }
-  @keyframes pane-out-r { from { transform: none; opacity: 1; } to { transform: translateX(22%); opacity: 0; } }
-  .pane-in-r { animation: pane-in-r 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-  .pane-in-l { animation: pane-in-l 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-  .pane-out-l { animation: pane-out-l 420ms cubic-bezier(0.55, 0, 0.35, 1) forwards; }
-  .pane-out-r { animation: pane-out-r 420ms cubic-bezier(0.55, 0, 0.35, 1) forwards; }
+  @keyframes pane-in-r {
+    from {
+      transform: translateX(22%);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes pane-in-l {
+    from {
+      transform: translateX(-22%);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes pane-out-l {
+    from {
+      transform: none;
+      opacity: 1;
+    }
+
+    to {
+      transform: translateX(-22%);
+      opacity: 0;
+    }
+  }
+
+  @keyframes pane-out-r {
+    from {
+      transform: none;
+      opacity: 1;
+    }
+
+    to {
+      transform: translateX(22%);
+      opacity: 0;
+    }
+  }
+
+  .pane-in-r {
+    animation: pane-in-r 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .pane-in-l {
+    animation: pane-in-l 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .pane-out-l {
+    animation: pane-out-l 420ms cubic-bezier(0.55, 0, 0.35, 1) forwards;
+  }
+
+  .pane-out-r {
+    animation: pane-out-r 420ms cubic-bezier(0.55, 0, 0.35, 1) forwards;
+  }
 
   /* things that build themselves in, one after another (set --i on each, 0, 1, 2...) */
-  @keyframes rise { from { transform: translateY(16px) scale(0.985); opacity: 0; } to { transform: none; opacity: 1; } }
-  .rise { animation: rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+  @keyframes rise {
+    from {
+      transform: translateY(16px) scale(0.985);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  .rise {
+    animation: rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
 
   /* a page opening over a list, and the list coming back */
-  @keyframes page-in { from { transform: translateY(22px) scale(0.99); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes list-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
-  .page-in { animation: page-in 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-  .list-in { animation: list-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  @keyframes page-in {
+    from {
+      transform: translateY(22px) scale(0.99);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes list-in {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  .page-in {
+    animation: page-in 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .list-in {
+    animation: list-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
 
   /* the calendar moving to the next or the earlier month */
-  @keyframes month-next { from { transform: translateX(7%); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes month-prev { from { transform: translateX(-7%); opacity: 0; } to { transform: none; opacity: 1; } }
-  .month-next { animation: month-next 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-  .month-prev { animation: month-prev 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  @keyframes month-next {
+    from {
+      transform: translateX(7%);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes month-prev {
+    from {
+      transform: translateX(-7%);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  .month-next {
+    animation: month-next 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .month-prev {
+    animation: month-prev 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* lists that build themselves in, row after row (put .stagger on the list; its first nine children are staggered) */
+  .stagger>* {
+    animation: rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
+
+  .stagger> :nth-child(2) {
+    --i: 1;
+  }
+
+  .stagger> :nth-child(3) {
+    --i: 2;
+  }
+
+  .stagger> :nth-child(4) {
+    --i: 3;
+  }
+
+  .stagger> :nth-child(5) {
+    --i: 4;
+  }
+
+  .stagger> :nth-child(6) {
+    --i: 5;
+  }
+
+  .stagger> :nth-child(7) {
+    --i: 6;
+  }
+
+  .stagger> :nth-child(8) {
+    --i: 7;
+  }
+
+  .stagger> :nth-child(n + 9) {
+    --i: 8;
+  }
+
+  /* a page opened from a menu slides in from the right and slides back out; sheets and their backdrops leave gently */
+  @keyframes slide-page-in {
+    from {
+      transform: translateX(32%);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-page-out {
+    from {
+      transform: none;
+      opacity: 1;
+    }
+
+    to {
+      transform: translateX(32%);
+      opacity: 0;
+    }
+  }
+
+  @keyframes sheet-down {
+    from {
+      transform: none;
+      opacity: 1;
+    }
+
+    to {
+      transform: translateY(18px) scale(0.985);
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  .slide-page-in {
+    animation: slide-page-in 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .slide-page-out {
+    animation: slide-page-out 260ms cubic-bezier(0.55, 0, 0.35, 1) forwards;
+  }
+
+  .anim-sheet-out {
+    animation: sheet-down 220ms cubic-bezier(0.55, 0, 0.35, 1) forwards;
+  }
+
+  .anim-fade-out {
+    animation: fade-out 220ms ease forwards;
+  }
+
+  html .anim-sheet {
+    animation: sheet-up 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* the icon of the tab you just picked hops */
+  @keyframes tab-pop {
+    0% {
+      transform: scale(0.8) translateY(3px);
+    }
+
+    55% {
+      transform: scale(1.18) translateY(-3px);
+    }
+
+    100% {
+      transform: none;
+    }
+  }
+
+  nav [aria-current="page"] svg:first-child,
+  nav [aria-current="page"]>span:first-child {
+    animation: tab-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 
   /* the Explore tiles' little pictures drift gently */
-  @keyframes tile-float { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-5%) rotate(calc(var(--r, 0deg) + 3deg)); } }
-  .tile-float { animation: tile-float 6s ease-in-out infinite; }
+  @keyframes tile-float {
+
+    0%,
+    100% {
+      transform: rotate(var(--r, 0deg)) translateY(0);
+    }
+
+    50% {
+      transform: rotate(var(--r, 0deg)) translateY(-5px);
+    }
+  }
+
+  .tile-float {
+    animation: tile-float 5s ease-in-out infinite;
+  }
+
+  /* a chat message arriving: grows out of the side it came from */
+  @keyframes msg-pop-r {
+    from {
+      transform: translateY(10px) scale(0.92);
+      transform-origin: 100% 100%;
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes msg-pop-l {
+    from {
+      transform: translateY(10px) scale(0.92);
+      transform-origin: 0 100%;
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  .msg-pop-r {
+    animation: msg-pop-r 380ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+
+  .msg-pop-l {
+    animation: msg-pop-l 380ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+
+}
+
+/* no motion wanted: the screen you leave is simply gone */
+@media (prefers-reduced-motion: reduce) {
+
+  .pane-out-l,
+  .pane-out-r {
+    display: none;
+  }
+}
+
+/* A picture that fills a whole card, behind its text, and melts from sharp at the top to the card's own colour at the very
+   bottom edge. It covers the full card, so there is no cut-off line where the picture would otherwise end. A mask, not a
+   gradient, so it works on any theme with no colour to keep in sync.
+   TUNE IT HERE: --fade-floor is how much of the picture is left at the very bottom edge (0 = none, fully the card's colour;
+   0.2 = a faint ghost). --fade-from (set per card, default 35%) is how far down the picture stays sharp before it starts to melt. */
+.fade-card {
+  --fade-floor: 0.07;
+  /* eased (smoothstep) in small steps, so there is no visible kink where the fade begins or where it settles */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.000)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.000), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.028)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.078), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.104)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.156), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.216)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.234), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.352)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.312), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.500)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.390), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.648)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.468), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.784)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.546), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.896)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.624), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.972)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.702), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 1.000)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.780), rgb(0 0 0 / var(--fade-floor, 0)) 100%);
+  mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.000)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.000), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.028)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.078), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.104)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.156), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.216)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.234), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.352)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.312), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.500)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.390), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.648)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.468), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.784)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.546), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.896)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.624), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 0.972)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.702), rgb(0 0 0 / calc(1 - (1 - var(--fade-floor, 0)) * 1.000)) calc(var(--fade-from, 35%) + (100% - var(--fade-from, 35%)) * 0.780), rgb(0 0 0 / var(--fade-floor, 0)) 100%);
+}
+
+/* a picture with nothing around it (the top of a page or sheet): it melts all the way into the page */
+.fade-end {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 1.000) 40%, rgb(0 0 0 / 0.972) 46%, rgb(0 0 0 / 0.896) 52%, rgb(0 0 0 / 0.784) 58%, rgb(0 0 0 / 0.648) 64%, rgb(0 0 0 / 0.500) 70%, rgb(0 0 0 / 0.352) 76%, rgb(0 0 0 / 0.216) 82%, rgb(0 0 0 / 0.104) 88%, rgb(0 0 0 / 0.028) 94%, rgb(0 0 0 / 0.000) 100%);
+  mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 1.000) 40%, rgb(0 0 0 / 0.972) 46%, rgb(0 0 0 / 0.896) 52%, rgb(0 0 0 / 0.784) 58%, rgb(0 0 0 / 0.648) 64%, rgb(0 0 0 / 0.500) 70%, rgb(0 0 0 / 0.352) 76%, rgb(0 0 0 / 0.216) 82%, rgb(0 0 0 / 0.104) 88%, rgb(0 0 0 / 0.028) 94%, rgb(0 0 0 / 0.000) 100%);
 }

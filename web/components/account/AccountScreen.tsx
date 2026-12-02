@@ -180,7 +180,7 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
                 <span className="block truncate text-xs text-muted">{profile.email || profile.phone}</span>
               </span>
             </button>
-            <nav aria-label="Account" className="space-y-4 rounded-3xl border border-line bg-surface p-3">
+            <nav aria-label="Account" className="stagger space-y-4 rounded-3xl border border-line bg-surface p-3">
               {groups.map((g) => (
                 <div key={g.title}>
                   <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-muted">{g.title}</p>
@@ -197,13 +197,13 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
             {logout}
           </aside>
           <PaneContext.Provider value={true}>
-            <section key={current} aria-label="Details" className="anim-fade min-w-0 max-w-2xl">
+            <section key={current} aria-label="Details" className="page-in min-w-0 max-w-2xl">
               {detail}
             </section>
           </PaneContext.Provider>
         </div>
       ) : (
-        <div className="mx-auto max-w-xl space-y-4">
+        <div className="stagger mx-auto max-w-xl space-y-4">
           <h1 className="font-heading text-3xl font-bold">Account</h1>
 
           <div className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 shadow-card">

@@ -2,6 +2,7 @@
 
 import { Compass, Home, QrCode, Users } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
+import { useGlide } from "./Motion";
 import { profilePhoto, useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 
@@ -23,7 +24,7 @@ function TabButton({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors",
+        "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors",
         active ? "text-lime" : "text-muted hover:text-fg"
       )}
     >
@@ -57,13 +58,15 @@ export default function BottomBar({
   peopleBadge?: number;
 }) {
   const { profile } = useAccount();
+  const { wrap, style, armed } = useGlide<HTMLDivElement>('[aria-current="page"]', tab);
   return (
     <nav
       className={cn("fixed left-1/2 z-50 -translate-x-1/2", more ? "w-[min(26rem,calc(100%-1rem))]" : "w-[min(22rem,calc(100%-2rem))]")}
       style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       aria-label="Main"
     >
-      <div className={cn("relative flex h-16 items-center rounded-full border border-line bg-surface map-glass shadow-card", more ? "gap-0.5 px-2" : "justify-between px-4")}>
+      <div ref={wrap} className={cn("relative flex h-16 items-center rounded-full border border-line bg-surface map-glass shadow-card", more ? "gap-0.5 px-2" : "justify-between px-4")}>
+        <span aria-hidden="true" className={cn("pointer-events-none absolute left-0 top-0 rounded-2xl bg-lime/15", armed && "slide-glide")} style={style} />
         <TabButton active={tab === "home"} label={homeLabel} onClick={() => onTab("home")}>
           <HomeIcon size={22} />
         </TabButton>

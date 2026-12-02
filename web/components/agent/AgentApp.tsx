@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { Briefcase } from "lucide-react";
 import BottomBar, { Tab } from "@/components/shared/BottomBar";
+import Backdrop from "@/components/shared/Backdrop";
+import { TabPanels } from "@/components/shared/Motion";
 import { useAgent } from "@/lib/agent";
-import { cn } from "@/lib/cn";
 import AgentAccount from "./AgentAccount";
 import AgentScan from "./AgentScan";
 import ReconcilePage from "./ReconcilePage";
@@ -26,10 +27,15 @@ export default function AgentApp() {
 
   return (
     <>
-      <div className={cn("absolute inset-0", tab !== "home" && "hidden")}>
-        <ShiftScreen onEnd={() => setReconcile(true)} onToast={setToast} />
-      </div>
-      {tab === "account" && <AgentAccount onToast={setToast} />}
+      <Backdrop tab={tab} />
+      <TabPanels
+        order={["home", "account"] as const}
+        tab={tab === "account" ? "account" : "home"}
+        panels={{
+          home: <ShiftScreen onEnd={() => setReconcile(true)} onToast={setToast} />,
+          account: <AgentAccount onToast={setToast} />,
+        }}
+      />
 
       <BottomBar
         tab={tab}

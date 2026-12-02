@@ -24,18 +24,16 @@ export default function PlaceCard({
 }) {
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-card transition-colors hover:border-lime">
-      <button onClick={onClick} aria-label={`${place.name}, ${placeCategoryLabel(place.category)}. Open`} className="flex w-full flex-col text-left">
-        <span className="relative block aspect-[16/10] w-full overflow-hidden bg-raised">
-          <PlaceCover place={place} />
+      <button onClick={onClick} aria-label={`${place.name}, ${placeCategoryLabel(place.category)}. Open`} className="relative flex w-full flex-col text-left">
+        <span className="fade-card absolute inset-0 block bg-raised [--fade-from:42%]"><PlaceCover place={place} /></span>
+        <span className="relative block aspect-[16/10] w-full">
           <span className="absolute left-3 top-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
             <span className="inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-white"><PlaceCategoryIcon category={place.category} size={12} /> {placeCategoryLabel(place.category)}</span>
             {place.featured && <span className="rounded-full bg-sun px-2.5 py-1 text-ink">Top pick</span>}
+            {hasStation && <span className="inline-flex items-center gap-1 rounded-full bg-lime px-2.5 py-1 text-ink"><Zap size={12} fill="currentColor" /> Power banks here</span>}
           </span>
-          {hasStation && (
-            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-lime px-2.5 py-1 text-[11px] font-bold text-ink"><Zap size={12} fill="currentColor" /> Power banks here</span>
-          )}
         </span>
-        <span className="block space-y-1 p-4">
+        <span className="relative -mt-6 block space-y-1 px-4 pb-4">
           <span className="block font-heading text-lg font-bold leading-tight">{place.name}</span>
           {place.summary && <span className="line-clamp-2 block text-sm text-muted">{place.summary}</span>}
           <span className="flex items-center gap-3 pt-1 text-xs font-semibold text-muted">

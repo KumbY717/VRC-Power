@@ -1,5 +1,6 @@
 "use client";
 
+import { useClosing } from "@/components/shared/Motion";
 import { useEffect, useState } from "react";
 import { Banknote, Copy, Smartphone, Wallet, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -27,7 +28,8 @@ const LABEL: Record<Kind, string> = {
 const needsNumber = (k: Kind | null): k is "ecocash" | "innbucks" => k === "ecocash" || k === "innbucks";
 const onPaynowPage = (m: string | null | undefined) => m === "paygo" || m === "card";
 
-export default function TopUp({ onClose, resumeRef = null }: { onClose: () => void; resumeRef?: string | null }) {
+export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClose: () => void; resumeRef?: string | null }) {
+  const { closing, close: onClose } = useClosing(onCloseNow, 260);
   const { balance, accountCode, refresh } = useApp();
   const [busy, setBusy] = useState(false);
   const { methods, addMethod } = useAccount();
@@ -125,7 +127,7 @@ export default function TopUp({ onClose, resumeRef = null }: { onClose: () => vo
   const pendingKind = payment?.method ?? kind;
 
   return (
-    <div className="anim-fade fixed inset-0 z-[56] flex flex-col bg-bg">
+    <div className={`${closing ? "slide-page-out" : "slide-page-in"} fixed inset-0 z-[56] flex flex-col bg-bg`}>
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
         <h2 className="font-heading text-2xl font-bold">{heading}</h2>
         <button

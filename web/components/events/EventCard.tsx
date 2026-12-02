@@ -15,10 +15,10 @@ export default function EventCard({ event, now, distanceM, onClick }: { event: E
     <button
       onClick={onClick}
       aria-label={`${event.title}, ${whenShort(event, now)}, ${event.venue}. Open`}
-      className="group flex w-full flex-col overflow-hidden rounded-3xl border border-line bg-surface text-left shadow-card transition-colors hover:border-lime"
+      className="group relative flex w-full flex-col overflow-hidden rounded-3xl border border-line bg-surface text-left shadow-card transition-colors hover:border-lime"
     >
-      <span className={cn("relative block aspect-[16/10] w-full overflow-hidden bg-raised", ph === "ended" && "opacity-80")}>
-        <EventPoster event={event} />
+      <span className={cn("fade-card absolute inset-0 block bg-raised [--fade-from:42%]", ph === "ended" && "opacity-80")}><EventPoster event={event} /></span>
+      <span className="relative block aspect-[16/10] w-full">
         <span className="absolute left-3 top-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
           <span className="inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-white"><CategoryIcon category={event.category} size={12} /> {categoryLabel(event.category)}</span>
           {ph === "live" && <span className="rounded-full bg-lime px-2.5 py-1 text-ink">On now</span>}
@@ -29,7 +29,7 @@ export default function EventCard({ event, now, distanceM, onClick }: { event: E
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-lime px-2.5 py-1 text-[11px] font-bold text-ink"><Check size={12} strokeWidth={3} /> Going</span>
         )}
       </span>
-      <span className="block space-y-1 p-4">
+      <span className="relative -mt-6 block space-y-1 px-4 pb-4">
         <span className="block font-heading text-lg font-bold leading-tight">{event.title}</span>
         <span className="block text-sm font-bold text-lime">{ph === "ended" ? "Finished" : whenShort(event, now)}{event.price && <span className="font-semibold text-muted"> · {event.price}</span>}</span>
         <span className="flex items-center gap-1 text-sm text-muted"><MapPin size={13} className="shrink-0" /><span className="truncate">{event.venue}</span>{distanceM !== null && <span className="shrink-0">· {formatDistance(distanceM)}</span>}</span>

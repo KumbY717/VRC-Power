@@ -19,8 +19,11 @@ export default function ChatMessage({
   onStation,
   onZoom,
   onProfile,
+  fresh = false,
 }: {
   m: MessageDto;
+  /** arrived while the chat was open: grows in */
+  fresh?: boolean;
   /** family chat: say who wrote it */
   showName: boolean;
   onEvent: (id: string) => void;
@@ -33,7 +36,7 @@ export default function ChatMessage({
   const cardTone = m.mine ? "bg-ink/10 hover:bg-ink/15" : "bg-surface hover:bg-bg";
   const gone = <span className="block text-xs font-semibold opacity-70">No longer available</span>;
   return (
-    <li className={cn("flex flex-col", m.mine ? "items-end" : "items-start")}>
+    <li className={cn("flex flex-col", m.mine ? "items-end" : "items-start", fresh && (m.mine ? "msg-pop-r" : "msg-pop-l"))}>
       {showName && !m.mine && (
         <button onClick={() => onProfile(m.from.id)} className="mb-0.5 px-2 text-[11px] font-bold text-muted hover:underline">{m.from.name}</button>
       )}
@@ -120,12 +123,12 @@ export default function ChatMessage({
         )}
 
         {m.kind === "moment" && (
-          <button onClick={() => m.card?.target && (m.card.target.kind === "event" ? onEvent(m.card.target.id) : onPlace(m.card.target.id))} disabled={!m.card?.target} className={cn("block w-full overflow-hidden rounded-2xl text-left", cardTone)} aria-label="Open this memory">
+          <button onClick={() => m.card?.target && (m.card.target.kind === "event" ? onEvent(m.card.target.id) : onPlace(m.card.target.id))} disabled={!m.card?.target} className={cn("relative block w-full overflow-hidden rounded-2xl text-left", cardTone)} aria-label="Open this memory">
             {m.card && m.card.photos && m.refId ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl(m.refId, 0)} alt="" loading="lazy" className="max-h-64 w-full object-cover" />
+              <><img src={photoUrl(m.refId, 0)} alt="" loading="lazy" className="fade-card absolute inset-0 h-full w-full object-cover [--fade-from:30%]" /><span className="block h-24" /></>
             ) : null}
-            <span className="block space-y-0.5 p-2.5 leading-tight">
+            <span className={cn("relative block space-y-0.5 p-2.5 leading-tight")}>
               {m.card ? (
                 <>
                   {m.card.sub && <span className="block break-words font-semibold">{m.card.sub}</span>}

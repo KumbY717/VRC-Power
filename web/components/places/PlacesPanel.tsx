@@ -25,13 +25,13 @@ export default function PlacesPanel({ selectedId, onOpen, onSeeAll, stationPlace
             <button
               onClick={() => onOpen(p.id)}
               aria-label={`${p.name}, ${placeCategoryLabel(p.category)}. Show on map`}
-              className={cn("block w-full overflow-hidden rounded-2xl border-2 text-left transition-colors hover:border-lime", selectedId === p.id ? "border-lime" : "border-line")}
+              className={cn("relative block w-full overflow-hidden rounded-2xl border-2 text-left transition-colors hover:border-lime", selectedId === p.id ? "border-lime" : "border-line")}
             >
-              <span className="relative block h-16 w-full overflow-hidden bg-raised">
-                <PlaceCover place={p} titleOnPlaceholder={false} />
-                {stationPlaceIds.has(p.id) && <span className="absolute bottom-1 left-1 grid h-5 w-5 place-items-center rounded-full bg-lime text-ink" title="Power banks here"><Zap size={11} fill="currentColor" /></span>}
+              <span className="fade-card absolute inset-0 block bg-raised [--fade-from:28%]"><PlaceCover place={p} titleOnPlaceholder={false} /></span>
+              <span className="relative block h-[4.25rem] w-full">
+                {stationPlaceIds.has(p.id) && <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-lime text-ink" title="Power banks here"><Zap size={11} fill="currentColor" /></span>}
               </span>
-              <span className="block px-2 py-1.5">
+              <span className="relative block px-2 pb-1.5">
                 <span className="block truncate text-xs font-bold">{p.name}</span>
                 <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted"><Star size={10} className="text-sun" fill="currentColor" /> {ratingText(p.rating)}</span>
               </span>

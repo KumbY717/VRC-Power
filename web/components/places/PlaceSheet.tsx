@@ -33,10 +33,10 @@ export default function PlaceSheet({
   return (
     <Sheet title={place.name} onClose={onClose}>
       <div className="space-y-4">
-        <div className="h-32 w-full overflow-hidden rounded-2xl border border-line bg-raised">
+        <div className="fade-end mb-0 h-32 w-full overflow-hidden rounded-2xl bg-raised">
           <PlaceCover place={place} titleOnPlaceholder={false} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+        <div className="relative -mt-6 flex flex-wrap items-center gap-2 px-1 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-1"><PlaceCategoryIcon category={place.category} size={13} /> {placeCategoryLabel(place.category)}</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-raised px-3 py-1"><Star size={13} className="text-sun" fill="currentColor" /> {ratingText(place.rating)}{place.rating.count > 0 && ` (${place.rating.count})`}</span>
           {here.length > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-lime px-3 py-1 text-ink"><Zap size={12} fill="currentColor" /> Power banks here</span>}

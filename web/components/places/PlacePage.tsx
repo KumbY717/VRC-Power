@@ -58,7 +58,7 @@ export default function PlacePage({
 
   const left = (
     <div className="space-y-5">
-      <div className="relative h-48 w-full overflow-hidden rounded-3xl border border-line bg-raised md:h-64">
+      <div className="fade-end relative mb-0 h-48 w-full overflow-hidden rounded-3xl bg-raised md:h-64">
         <PlaceCover place={place} titleOnPlaceholder={false} />
         <button
           onClick={() => void save()}
@@ -70,7 +70,7 @@ export default function PlacePage({
         </button>
       </div>
 
-      <div>
+      <div className="relative -mt-6">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-1"><PlaceCategoryIcon category={place.category} size={13} /> {placeCategoryLabel(place.category)}</span>
           {place.featured && <span className="rounded-full bg-sun px-3 py-1 text-ink">Top pick</span>}

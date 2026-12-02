@@ -31,6 +31,8 @@ type Data = {
   contrast: boolean;
   /** Joy, Deep and VRC: draw the thin outline around cards and buttons (off = clean, borderless). */
   borders: boolean;
+  /** Soft shapes behind the screens. On unless the person (or their phone's data saver) turns it off. */
+  graphics: boolean;
   /** false until the person has picked a look in the first-login screen (or had settings from before it existed). */
   themePicked: boolean;
   textSize: TextSize;
@@ -53,6 +55,7 @@ const DEFAULT: Data = {
   theme: "light",
   contrast: false,
   borders: false,
+  graphics: true,
   themePicked: false,
   textSize: "normal",
   glassClear: GLASS_CLEAR_DEFAULT,
@@ -84,6 +87,7 @@ function merge(raw: unknown): Data {
     theme: current ? (r.theme === "dark" ? "dark" : "light") : "light",
     contrast: !!r.contrast,
     borders: !!r.borders,
+    graphics: r.graphics !== false,
     // settings saved before this screen existed count as already chosen
     themePicked: typeof r.themePicked === "boolean" ? r.themePicked : current,
     textSize: r.textSize === "large" ? "large" : "normal",
@@ -101,7 +105,7 @@ function merge(raw: unknown): Data {
 type Ctx = Data & {
   /** this browser's saved settings have been read (before that, the values are just the defaults) */
   ready: boolean;
-  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "borders" | "themePicked" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
+  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "borders" | "graphics" | "themePicked" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
   setNotify: (key: keyof Notify, value: boolean) => void;
   updateProfile: (p: Partial<Profile>) => void;
   addMethod: (type: MethodType, number: string) => Method;

@@ -24,7 +24,7 @@ export default function Toggle({
     >
       <span
         className={cn(
-          "absolute left-0 top-0.5 h-6 w-6 rounded-full transition-transform",
+          "absolute left-0 top-0.5 h-6 w-6 rounded-full transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
           checked ? "translate-x-[1.625rem] bg-ink" : "translate-x-0.5 bg-muted"
         )}
       />

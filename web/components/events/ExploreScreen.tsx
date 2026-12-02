@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useDeferredValue, useEffect, useState } from "react";
+import { TabPanels } from "@/components/shared/Motion";
 import { cn } from "@/lib/cn";
 
 export type ExploreView = "events" | "places";
@@ -79,40 +80,23 @@ export default function ExploreScreen({ view, onView, events, places }: { view: 
     else onView(v);
   }
 
-  const panel = (v: ExploreView, node: React.ReactNode) => {
-    const on = view === v;
-    return (
-      <div
-        key={v}
-        role="tabpanel"
-        aria-label={v === "events" ? "Events" : "Places"}
-        aria-hidden={!on}
-        inert={!on}
-        className="absolute inset-0"
-        style={
-          {
-            "--explore-top": detail[v] ? safe : `calc(${safe} + var(--tile-h) + 1rem)`,
-            // the one on show has NO transform (a transform would trap its pop-ups inside it)
-            transform: on ? "none" : `translateX(${v === "events" ? "-22%" : "22%"})`,
-            opacity: on ? 1 : 0,
-            visibility: on ? "visible" : "hidden",
-            pointerEvents: on ? undefined : "none",
-            transition: on
-              ? `transform 520ms ${EASE}, opacity 380ms ease 60ms, visibility 0s`
-              : `transform 520ms ${EASE}, opacity 260ms ease, visibility 0s linear 520ms`,
-          } as React.CSSProperties
-        }
-      >
-        {node}
-      </div>
-    );
-  };
+  // the tiles answer at once; the screens underneath follow a moment later, so the tap never waits for them to draw
+  const shown = useDeferredValue(view);
+  const panel = (v: ExploreView, node: React.ReactNode) => (
+    <div
+      role="tabpanel"
+      aria-label={v === "events" ? "Events" : "Places"}
+      className="absolute inset-0"
+      style={{ "--explore-top": detail[v] ? safe : `calc(${safe} + var(--tile-h) + 1rem)` } as React.CSSProperties}
+    >
+      {node}
+    </div>
+  );
 
   return (
     <DetailCtx.Provider value={setOpen}>
       <div className="absolute inset-0 overflow-hidden [--tile-h:5.25rem] sm:[--tile-h:6.5rem]" onScrollCapture={onScroll}>
-        {panel("events", events)}
-        {panel("places", places)}
+        <TabPanels order={["events", "places"] as const} tab={shown} panels={{ events: panel("events", events), places: panel("places", places) }} />
 
         <div
           className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4"

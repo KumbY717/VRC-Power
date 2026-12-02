@@ -1,18 +1,20 @@
 "use client";
 
+import { useClosing } from "@/components/shared/Motion";
 import { X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useApp } from "@/lib/store";
 
 /** The customer's personal QR. A VRC agent scans it to add cash top-ups. */
-export default function QrSheet({ onClose }: { onClose: () => void }) {
+export default function QrSheet({ onClose: onCloseNow }: { onClose: () => void }) {
+  const { closing, close: onClose } = useClosing(onCloseNow);
   const { accountCode } = useApp();
   return (
-    <div className="anim-fade fixed inset-0 z-[65] grid place-items-center bg-black/70 p-5" onClick={onClose}>
+    <div className={`${closing ? "anim-fade-out" : "anim-fade"} fixed inset-0 z-[65] grid place-items-center bg-black/70 p-5`} onClick={onClose}>
       <div
         role="dialog"
         aria-label="My QR code"
-        className="anim-sheet w-full max-w-sm rounded-3xl border border-line bg-surface p-6 text-center"
+        className={`${closing ? "anim-sheet-out" : "anim-sheet"} w-full max-w-sm rounded-3xl border border-line bg-surface p-6 text-center`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

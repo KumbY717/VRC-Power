@@ -1,5 +1,6 @@
 "use client";
 
+import { useClosing } from "@/components/shared/Motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar, Camera, Gift, Image as ImageIcon, MapPin, Search, X, Zap } from "lucide-react";
 import { CategoryIcon } from "@/components/events/EventPoster";
@@ -15,7 +16,8 @@ import { cn } from "@/lib/cn";
 
 export type Attach = "photo" | "moment" | "credits" | "event" | "place" | "station";
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Sheet({ title, onClose: onCloseNow, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { closing, close: onClose } = useClosing(onCloseNow);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -24,8 +26,8 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="anim-fade fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="anim-sheet flex max-h-[85dvh] w-full max-w-md flex-col rounded-3xl border border-line bg-surface p-5 shadow-card outline-none">
+    <div className={`${closing ? "anim-fade-out" : "anim-fade"} fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-3 sm:items-center`} onClick={onClose}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className={`${closing ? "anim-sheet-out" : "anim-sheet"} flex max-h-[85dvh] w-full max-w-md flex-col rounded-3xl border border-line bg-surface p-5 shadow-card outline-none`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-heading text-xl font-bold">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-raised text-muted hover:text-fg"><X size={18} /></button>
