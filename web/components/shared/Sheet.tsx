@@ -20,7 +20,7 @@ export default function Sheet({
         <div className="anim-fade fixed inset-0 z-30 bg-black/40" onClick={onClose} aria-hidden="true" />
       )}
       <section
-        className="anim-sheet fixed bottom-24 left-3 right-3 z-40 max-h-[70dvh] overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-card md:left-[var(--edge)] md:right-auto md:w-[26rem]"
+        className="anim-sheet fixed bottom-24 left-3 right-3 z-40 max-h-[70dvh] overflow-y-auto rounded-3xl border border-line bg-surface map-glass p-4 shadow-card md:left-[var(--edge)] md:right-auto md:w-[26rem]"
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="mb-3 flex items-center justify-between gap-3">

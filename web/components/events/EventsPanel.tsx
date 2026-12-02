@@ -41,7 +41,7 @@ export default function EventsPanel({ selectedId, onOpen, onSeeAll }: { selected
   const shown = all ? events : events.slice(0, preview);
   const live = events.filter((e) => now >= e.startsAt).length;
   return (
-    <section className="max-h-[calc((100dvh-26rem)*0.8)] min-h-[8rem] shrink-0 overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-card" aria-label="Upcoming events">
+    <section className="max-h-[calc((100dvh-26rem)*0.8)] min-h-[8rem] shrink-0 overflow-y-auto rounded-3xl border border-line bg-surface map-glass p-4 shadow-card" aria-label="Upcoming events">
       <button onClick={toggle} aria-expanded={open} className="flex w-full items-center justify-between gap-2 text-left">
         <span className="font-heading text-lg font-bold leading-tight">
           Upcoming events

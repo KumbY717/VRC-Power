@@ -7,10 +7,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { USER } from "./mock";
 import "@/styles/deep.css";
 import "@/styles/vrc.css";
+import "@/styles/glass.css";
+import { applyGlassClarity, clampClear, ensureRefractFilter, GLASS_CLEAR_DEFAULT, refractSupported, startGlassFx } from "./glass";
 
 export type Theme = "dark" | "light";
-/** Joy = the playful olive look. Deep = the sleek dark-gradient look. VRC = the logo's navy and gold, with a metallic feel. Colours and shading only. */
-export type Style = "joy" | "deep" | "vrc";
+/** Joy = the playful olive look. Deep = the sleek dark-gradient look. VRC = the logo's navy and gold, with a metallic feel. Glass = frosted see-through surfaces (blur only, no physics). Colours and shading only. */
+export type Style = "joy" | "deep" | "vrc" | "glass";
 export type TextSize = "normal" | "large";
 export type Lang = "en" | "sn" | "nd";
 export type MethodType = "ecocash" | "innbucks";
@@ -28,6 +30,12 @@ type Data = {
   theme: Theme;
   contrast: boolean;
   textSize: TextSize;
+  /** Glass only: 0 = most frosted, 100 = most see-through. */
+  glassClear: number;
+  /** Glass only, "nerd corner": pointer glow, reflections and a click ripple. */
+  glassFx: boolean;
+  /** Glass only, "nerd corner": light refraction at the edges (Chrome and Edge). */
+  glassRefract: boolean;
   lang: Lang;
   notify: Notify;
   profile: Profile;
@@ -41,6 +49,9 @@ const DEFAULT: Data = {
   theme: "light",
   contrast: false,
   textSize: "normal",
+  glassClear: GLASS_CLEAR_DEFAULT,
+  glassFx: false,
+  glassRefract: false,
   lang: "en",
   notify: { reminders: true, receipts: true, promos: false },
   profile: { name: USER.name, phone: USER.phone, email: "", avatar: 0, photo: "", usePhoto: true },
@@ -63,10 +74,13 @@ function merge(raw: unknown): Data {
   const current = typeof r.prefsVersion === "number" && r.prefsVersion >= 2;
   return {
     prefsVersion: 2,
-    style: current ? (r.style === "joy" ? "joy" : r.style === "vrc" ? "vrc" : "deep") : "deep",
+    style: current ? (r.style === "joy" ? "joy" : r.style === "vrc" ? "vrc" : r.style === "glass" ? "glass" : "deep") : "deep",
     theme: current ? (r.theme === "dark" ? "dark" : "light") : "light",
     contrast: !!r.contrast,
     textSize: r.textSize === "large" ? "large" : "normal",
+    glassClear: clampClear(r.glassClear),
+    glassFx: !!r.glassFx,
+    glassRefract: !!r.glassRefract,
     lang: r.lang === "sn" || r.lang === "nd" ? r.lang : "en",
     notify: { ...DEFAULT.notify, ...(r.notify ?? {}) },
     profile: { ...DEFAULT.profile, ...(r.profile ?? {}) },
@@ -76,7 +90,7 @@ function merge(raw: unknown): Data {
 }
 
 type Ctx = Data & {
-  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "textSize" | "lang">>) => void;
+  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
   setNotify: (key: keyof Notify, value: boolean) => void;
   updateProfile: (p: Partial<Profile>) => void;
   addMethod: (type: MethodType, number: string) => Method;
@@ -118,6 +132,21 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     else delete el.dataset.contrast;
     el.style.fontSize = data.textSize === "large" ? "18.5px" : "";
   }, [data.style, data.theme, data.contrast, data.textSize]);
+
+  // Glass only: the clarity slider, and the opt-in effects. Nothing here runs for Joy, Deep or VRC.
+  const glass = data.style === "glass";
+  useEffect(() => {
+    const el = document.documentElement;
+    applyGlassClarity(el, glass && !data.contrast, data.glassClear);
+    if (glass && data.glassFx) el.dataset.glassFx = "on";
+    else delete el.dataset.glassFx;
+    const refract = glass && data.glassRefract && refractSupported();
+    if (refract) {
+      ensureRefractFilter();
+      el.dataset.glassRefract = "on";
+    } else delete el.dataset.glassRefract;
+  }, [glass, data.contrast, data.glassClear, data.glassFx, data.glassRefract]);
+  useEffect(() => (glass && data.glassFx ? startGlassFx() : undefined), [glass, data.glassFx]);
 
   const set = useCallback((patch: Parameters<Ctx["set"]>[0]) => setData((d) => ({ ...d, ...patch })), []);
   const setNotify = useCallback(

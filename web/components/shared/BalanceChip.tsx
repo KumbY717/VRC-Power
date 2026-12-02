@@ -7,7 +7,7 @@ export default function BalanceChip({ balance, onTopUp }: { balance: number; onT
   return (
     <button
       onClick={onTopUp}
-      className="flex items-center gap-2 rounded-full border border-line bg-surface py-2 pl-3.5 pr-2 shadow-card hover:border-lime"
+      className="flex items-center gap-2 rounded-full border border-line bg-surface map-glass py-2 pl-3.5 pr-2 shadow-card hover:border-lime"
       style={{
         backgroundImage: `linear-gradient(90deg, color-mix(in srgb, var(--lime) 20%, transparent) ${pct}%, transparent ${pct}%)`,
       }}

@@ -29,7 +29,7 @@
   }
   /* sheets rise with a tiny overshoot */
   html .anim-sheet {
-    animation: sheet-up 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+    animation: sheet-up 320ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
   }
 }
 
@@ -53,5 +53,28 @@
 @media (min-width: 48rem) {
   .map-controls {
     bottom: 7rem !important;
+  }
+}
+
+/* Containers that float over the map (panels, bars, chips, map buttons): a TINY bit see-through plus a soft blur,
+   so the event and place previews that slide underneath them show up blurred instead of hiding behind a solid
+   slab. Cheap: one static blur per container, no animation. Where the browser can't blur, they stay solid.
+   The selector is heavy on purpose so it beats the styles' own card sheens (Deep, VRC). */
+:root {
+  --glass-a: 84%;
+  --glass-blur: 10px;
+}
+:root[data-contrast="high"] {
+  --glass-a: 94%;
+}
+:root .map-glass.bg-surface {
+  background-color: color-mix(in srgb, var(--surface) var(--glass-a), transparent);
+  background-image: none;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.15);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.15);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root .map-glass.bg-surface {
+    background-color: var(--surface);
   }
 }

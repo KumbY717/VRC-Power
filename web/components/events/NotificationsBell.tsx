@@ -40,7 +40,7 @@ export default function NotificationsBell({ onOpen }: { onOpen: (kind: "event" |
         onClick={() => (open ? setOpen(false) : openIt())}
         aria-label={label}
         aria-expanded={open}
-        className={cn("relative grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-surface shadow-card hover:border-lime", open ? "border-lime" : "border-line")}
+        className={cn("relative grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-surface map-glass shadow-card hover:border-lime", open ? "border-lime" : "border-line")}
       >
         <Bell size={20} />
         {unread > 0 && (

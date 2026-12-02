@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import SubPage from "@/components/shared/SubPage";
 import Tabs from "@/components/shared/Tabs";
 import Toggle from "@/components/shared/Toggle";
 import { Lang, Style, TextSize, Theme, useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
+import { refractSupported } from "@/lib/glass";
 import { cn } from "@/lib/cn";
 import { isZwMobile, passwordScore } from "@/lib/validate";
 
@@ -77,6 +78,8 @@ const METER_LABEL = ["", "Weak", "Okay", "Good", "Strong"];
 
 export default function SettingsPage({ onBack, onToast }: { onBack: () => void; onToast: (m: string) => void }) {
   const a = useAccount();
+  const [canRefract, setCanRefract] = useState(false);
+  useEffect(() => setCanRefract(refractSupported()), []);
   const { session, saveProfile } = useAuth();
   const [tab, setTab] = useState<Tab>("appearance");
   const [phone, setPhone] = useState(session?.phone ?? "");
@@ -129,16 +132,65 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
             label="Style"
             value={a.style}
             onChange={(v) => a.set({ style: v })}
-            options={[{ id: "joy", label: "Joy" }, { id: "deep", label: "Deep" }, { id: "vrc", label: "VRC" }]}
+            options={[{ id: "joy", label: "Joy" }, { id: "deep", label: "Deep" }, { id: "vrc", label: "VRC" }, { id: "glass", label: "Glass" }]}
           />
           <p className="mt-2 text-sm text-muted">
             {a.style === "deep"
               ? "Deep: sleek, with soft gradients and an emerald glow."
               : a.style === "vrc"
                 ? "VRC: the logo's navy and gold, with a polished-metal finish."
-                : "Joy: playful olive and lime."}
+                : a.style === "glass"
+                  ? "Glass: frosted, see-through surfaces with bright edges and a pale sky accent."
+                  : "Joy: playful olive and lime."}
           </p>
         </div>
+        {a.style === "glass" && (
+          <div className="space-y-3">
+            <label className="block">
+              <span className="flex items-baseline justify-between font-semibold">
+                <span>Glass clarity</span>
+                <span className="text-sm font-normal text-muted">{a.glassClear}%</span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={a.glassClear}
+                onChange={(e) => a.set({ glassClear: Number(e.target.value) })}
+                aria-valuetext={`${a.glassClear} percent clear`}
+                className="mt-2 w-full"
+                style={{ accentColor: "var(--lime-text)" }}
+              />
+              <span className="flex justify-between text-xs text-muted">
+                <span>Frosted</span>
+                <span>Clear</span>
+              </span>
+            </label>
+            {a.contrast && (
+              <p className="text-sm text-muted">High contrast keeps glass nearly solid so text stays easy to read. Turn it off to see this slider work.</p>
+            )}
+            <details className="rounded-2xl bg-raised/60 p-3">
+              <summary className="cursor-pointer font-semibold">Nerd corner 🤓</summary>
+              <div className="mt-3 space-y-3">
+                <Row label="Reflections and ripples" hint="A faint glow and light streak follow your pointer over glass, and a ring spreads where you click or tap.">
+                  <Toggle checked={a.glassFx} onChange={(v) => a.set({ glassFx: v })} label="Reflections and ripples" />
+                </Row>
+                <Row
+                  label="Light refraction"
+                  hint={canRefract ? "Glass bends what is behind its edges, like thick glass. Heavier on older phones." : "Needs Chrome or Edge. Your browser can't do this one yet."}
+                >
+                  {canRefract ? (
+                    <Toggle checked={a.glassRefract} onChange={(v) => a.set({ glassRefract: v })} label="Light refraction" />
+                  ) : (
+                    <span className="shrink-0 text-sm font-semibold text-muted">Not available</span>
+                  )}
+                </Row>
+                <p className="text-xs text-muted">Both are off by default to keep the app quick. They use a little more battery while on.</p>
+              </div>
+            </details>
+          </div>
+        )}
         <div>
           <p className="mb-2 font-semibold">Theme</p>
           <Segmented<Theme>

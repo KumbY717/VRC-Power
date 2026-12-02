@@ -6,7 +6,7 @@ import { Image as ImageIcon, LocateFixed, MapPinned, Minus, Plus, RefreshCw } fr
 import type { Map as MlMap } from "maplibre-gl";
 import NearbyList from "./NearbyList";
 import EventPoster, { CategoryIcon } from "@/components/events/EventPoster";
-import { PlaceCategoryIcon } from "@/components/places/PlaceCover";
+import PlaceCover, { PlaceCategoryIcon } from "@/components/places/PlaceCover";
 import Avatar from "@/components/shared/Avatar";
 import { profilePhoto, useAccount } from "@/lib/account";
 import type { EventDto, PlaceDto } from "@/lib/appTypes";
@@ -43,6 +43,7 @@ type Props = {
   onTogglePlaces?: (on: boolean) => void;
   selectedPlaceId?: string | null;
   onSelectPlace?: (id: string | null) => void;
+  /** a card floating at the top-left (the Places card on wide screens): previews keep clear of it */
 };
 
 const HIDDEN = "translate3d(-9999px, -9999px, 0)";
@@ -53,7 +54,7 @@ const LIFT_NEAR_STATION = 64; // an event at a station's spot is lifted clear ab
 const LIFT = 8;
 const overlaps = (a: Rect, b: Rect) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
 type Rect = { x1: number; y1: number; x2: number; y2: number };
-type PlaceEls = { wrap: HTMLDivElement; pin: HTMLButtonElement | null };
+type PlaceEls = { wrap: HTMLDivElement; pin: HTMLButtonElement | null; dot: HTMLButtonElement | null };
 type EventEls = { wrap: HTMLDivElement; card: HTMLButtonElement | null; dot: HTMLButtonElement | null; showCard?: boolean };
 
 function chipClass(s: Station) {
@@ -110,21 +111,44 @@ export default function MapView({
       const p = map.project([s.lng, s.lat]);
       el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
     }
-    // events: a poster card where there is room, a small pin where there isn't (and nothing where even a pin would
-    // sit on top of a card). Cards keep clear of the top bar, the side panel and the bottom cards.
+    // Events and places are previews that SHRINK as they near the SCREEN EDGE (down to a floor, then they slide off
+    // the edge). Containers (panels, bars, buttons) do not push them around: previews keep their size and simply
+    // pass underneath, where the containers' frosted glass blurs them. Preview vs preview and station pills still
+    // keep the right of way (the later one drops to a small pin).
     {
-      const { events: evs, showCards: cardsOn, selectedEventId: selEv, cardW: cw, cardH: ch, insetTop: top, insetBottom: bottom, insetRight: right } = latest.current;
+      const { events: evs, showCards: cardsOn, selectedEventId: selEv, cardW: cw, cardH: ch } = latest.current;
       const box = map.getContainer();
       const W = box.clientWidth;
       const H = box.clientHeight;
+      const EDGE = 6;
+      const MIN_CARD = 0.45;
       const roomForCards = cardsOn && map.getZoom() >= CARD_MIN_ZOOM;
       const taken: Rect[] = [];
-      const blocked: Rect[] = [
-        { x1: 0, y1: 0, x2: W, y2: top - 24 },
-        { x1: 0, y1: H - bottom + 24, x2: W > 700 ? 480 : W, y2: H },
-        // wide screens: the whole right strip (side panel above, map buttons below)
-        ...(right > 0 ? [{ x1: W - right, y1: 60, x2: W, y2: H }] : []),
-      ];
+      /** The scale (down to `min`) at which a preview of size w x h standing on (cx, y) fits inside the screen; null if it is off-screen or lands on another preview. */
+      const fit = (cx: number, y: number, w: number, h: number, min: number, tail: number): number | null => {
+        const at = (k: number): Rect => ({ x1: cx - (w * k) / 2 - 4, x2: cx + (w * k) / 2 + 4, y1: y - h * k - tail * k, y2: y });
+        const inside = (k: number) => {
+          const r = at(k);
+          return r.x1 >= EDGE && r.x2 <= W - EDGE && r.y1 >= EDGE && r.y2 <= H - EDGE;
+        };
+        if (cx < -(w * min) / 2 || cx > W + (w * min) / 2 || y < 0 || y > H + tail) return null;
+        let k = 1;
+        if (!inside(1)) {
+          if (!inside(min)) k = min;
+          else {
+            let lo = min;
+            let hi = 1;
+            for (let n = 0; n < 7; n++) {
+              const mid = (lo + hi) / 2;
+              if (inside(mid)) lo = mid;
+              else hi = mid;
+            }
+            k = lo;
+          }
+        }
+        const r = at(k);
+        return taken.some((o) => overlaps(o, r)) ? null : k;
+      };
       const ordered = selEv ? [...evs.filter((e) => e.id === selEv), ...evs.filter((e) => e.id !== selEv)] : evs;
       const spots = new Map<string, { x: number; y: number }>();
       for (const e of ordered) {
@@ -135,17 +159,25 @@ export default function MapView({
         const y = p.y - lift;
         spots.set(e.id, { x: p.x, y });
         rec.wrap.style.transform = `translate3d(${p.x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        let card = roomForCards;
-        if (card) {
-          const r: Rect = { x1: p.x - cw / 2 - 4, x2: p.x + cw / 2 + 4, y1: y - ch - 12, y2: y };
-          if (r.x2 < 0 || r.x1 > W || r.y2 < 0 || r.y1 > H) card = false; // off screen
-          else if (e.id !== selEv && (blocked.some((o) => overlaps(o, r)) || taken.some((o) => overlaps(o, r)))) card = false;
-          else taken.push(r);
+        let k: number | null = null;
+        if (roomForCards) {
+          const onScreen = p.x > -cw && p.x < W + cw && y > 0 && y - ch < H;
+          if (e.id === selEv) {
+            k = onScreen ? 1 : null; // the open one keeps its full size
+            if (k) taken.push({ x1: p.x - cw / 2 - 4, x2: p.x + cw / 2 + 4, y1: y - ch - 12, y2: y });
+          } else if (onScreen) {
+            k = fit(p.x, y, cw, ch, MIN_CARD, 12);
+            if (k) taken.push({ x1: p.x - (cw * k) / 2 - 4, x2: p.x + (cw * k) / 2 + 4, y1: y - ch * k - 12 * k, y2: y });
+          }
         }
-        if (rec.card) rec.card.style.display = card ? "" : "none";
-        rec.showCard = card;
+        if (rec.card) {
+          rec.card.style.scale = k ? k.toFixed(3) : "0.6";
+          rec.card.style.opacity = k ? "1" : "0";
+          rec.card.style.visibility = k ? "visible" : "hidden";
+        }
+        rec.showCard = k !== null;
       }
-      // the pins for the events that have no card: first come, first served, and never on top of a card
+      // the pins for the events that have no card: first come, first served, and never on top of a preview
       for (const e of ordered) {
         const rec = evEls.current.get(e.id);
         const at = spots.get(e.id);
@@ -153,18 +185,18 @@ export default function MapView({
         let dot = !rec.showCard;
         if (dot) {
           const r: Rect = { x1: at.x - 15, x2: at.x + 15, y1: at.y - 30, y2: at.y };
-          if (r.x2 < 0 || r.x1 > W || r.y2 < 0 || r.y1 > H || r.y1 < 70 || taken.some((o) => overlaps(o, r))) dot = e.id === selEv;
+          if (r.x2 < 0 || r.x1 > W || r.y2 < 0 || r.y1 > H || taken.some((o) => overlaps(o, r))) dot = e.id === selEv;
           else taken.push(r);
         }
         if (rec.dot) rec.dot.style.display = dot ? "" : "none";
       }
-      // places: small round pins. They give way to cards, the top bar and the side strip, and to each other;
-      // the selected one always shows. One at a station's spot is lifted clear above the station's pill.
+      // places: round picture previews, smaller than the event cards, shrinking at the edges the same way
       {
         const { places: pls, showPlaces: plOn, selectedPlaceId: selPl } = latest.current;
         const ordered2 = selPl ? [...pls.filter((p) => p.id === selPl), ...pls.filter((p) => p.id !== selPl)] : pls;
-        // station pills have the right of way: a place pin never sits on one
         const compactNow = map.getZoom() < 12.5;
+        const labelsNow = map.getZoom() >= 13.5;
+        const circle = W >= 768 ? 44 : 36;
         const stationRects: Rect[] = list.map((s) => {
           const sp = map.project([s.lng, s.lat]);
           const half = compactNow ? 28 : 100;
@@ -177,13 +209,39 @@ export default function MapView({
           const lift = list.some((s) => distanceM(s, pl) < NEAR_STATION_M) ? LIFT_NEAR_STATION : LIFT;
           const y = p.y - lift;
           rec.wrap.style.transform = `translate3d(${p.x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-          let show = plOn || pl.id === selPl;
-          if (show && pl.id !== selPl) {
-            const r: Rect = { x1: p.x - 16, x2: p.x + 16, y1: y - 36, y2: y };
-            if (r.x2 < 0 || r.x1 > W || r.y2 < 0 || r.y1 > H || r.y1 < 70 || blocked.some((o) => overlaps(o, r)) || stationRects.some((o) => overlaps(o, r)) || taken.some((o) => overlaps(o, r))) show = false;
+          const sel = pl.id === selPl;
+          const w = circle + 8 + (labelsNow || sel ? Math.min(120, 7 * pl.name.length) + 14 : 0);
+          const h = circle + 8;
+          let k: number | null = null;
+          if (plOn || sel) {
+            if (sel) {
+              k = 1;
+              taken.push({ x1: p.x - w / 2 - 4, x2: p.x + w / 2 + 4, y1: y - h - 8, y2: y });
+            } else {
+              const onScreen = p.x > -w && p.x < W + w && y > 0 && y - h < H;
+              if (onScreen) {
+                // station pills are in the way too: treat them as taken, only for this check
+                const mark = taken.length;
+                taken.push(...stationRects);
+                k = fit(p.x, y, w, h, 0.5, 8);
+                taken.length = mark;
+                if (k) taken.push({ x1: p.x - (w * k) / 2 - 4, x2: p.x + (w * k) / 2 + 4, y1: y - h * k - 8 * k, y2: y });
+              }
+            }
+          }
+          if (rec.pin) {
+            rec.pin.style.scale = k ? k.toFixed(3) : "0.6";
+            rec.pin.style.opacity = k ? "1" : "0";
+            rec.pin.style.visibility = k ? "visible" : "hidden";
+          }
+          // too tight even at the smallest size: a small coloured dot, if there is room for one
+          let dot = (plOn || sel) && k === null;
+          if (dot) {
+            const r: Rect = { x1: p.x - 9, x2: p.x + 9, y1: y - 18, y2: y };
+            if (r.x2 < 0 || r.x1 > W || r.y2 < 0 || r.y1 > H || stationRects.some((o) => overlaps(o, r)) || taken.some((o) => overlaps(o, r))) dot = false;
             else taken.push(r);
           }
-          if (rec.pin) rec.pin.style.display = show ? "" : "none";
+          if (rec.dot) rec.dot.style.display = dot ? "" : "none";
         }
       }
     }
@@ -446,6 +504,8 @@ export default function MapView({
 
         {places.map((p) => {
           const sel = p.id === selectedPlaceId;
+          const circle = wide ? 44 : 36;
+          const labelOn = zoom >= 13.5;
           return (
             <div
               key={p.id}
@@ -454,7 +514,7 @@ export default function MapView({
                   plEls.current.delete(p.id);
                   return;
                 }
-                plEls.current.set(p.id, { wrap: el, pin: el.querySelector<HTMLButtonElement>("[data-pl-pin]") });
+                plEls.current.set(p.id, { wrap: el, pin: el.querySelector<HTMLButtonElement>("[data-pl-pin]"), dot: el.querySelector<HTMLButtonElement>("[data-pl-dot]") });
               }}
               className="absolute left-0 top-0"
               style={{ transform: HIDDEN, zIndex: sel ? 6 : 2 }}
@@ -466,16 +526,33 @@ export default function MapView({
                   onSelectPlace?.(p.id);
                 }}
                 aria-label={`${p.name}. Open place`}
-                style={{ display: "none" }}
-                className={cn("pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center", sel && "scale-110")}
+                style={{ visibility: "hidden", opacity: 0, transformOrigin: "50% 100%" }}
+                className="pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center transition-[opacity,visibility] duration-150"
               >
-                <span className={cn("flex items-center gap-1.5 rounded-full border-2 bg-surface py-0.5 pl-0.5 shadow-card", zoom >= 13.5 || sel ? "pr-2.5" : "pr-0.5", sel ? "border-lime ring-2 ring-lime/40" : "border-white")}>
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-white" style={{ backgroundColor: placeColor(p.category) }}>
-                    <PlaceCategoryIcon category={p.category} size={13} />
+                <span className={cn("flex items-center gap-1.5 rounded-full border-2 bg-surface p-0.5 shadow-card", labelOn || sel ? "pr-2.5" : "", sel ? "border-lime ring-2 ring-lime/40" : "border-white")}>
+                  <span className="relative block shrink-0" style={{ width: circle, height: circle }}>
+                    <span className="block h-full w-full overflow-hidden rounded-full bg-raised">
+                      <PlaceCover place={p} titleOnPlaceholder={false} compact />
+                    </span>
+                    <span className="absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-white text-white" style={{ backgroundColor: placeColor(p.category) }}>
+                      <PlaceCategoryIcon category={p.category} size={9} />
+                    </span>
                   </span>
-                  {(zoom >= 13.5 || sel) && <span className="max-w-[8rem] truncate text-[11px] font-bold">{p.name}</span>}
+                  {(labelOn || sel) && <span className="max-w-[7.5rem] truncate text-[11px] font-bold">{p.name}</span>}
                 </span>
-                <span className="-mt-[3px] h-2 w-2 rotate-45 border-b-2 border-r-2 border-white bg-surface" />
+                <span className={cn("-mt-[3px] h-2 w-2 rotate-45 border-b-2 border-r-2 bg-surface", sel ? "border-lime" : "border-white")} />
+              </button>
+              <button
+                data-pl-dot
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectPlace?.(p.id);
+                }}
+                aria-label={`${p.name}. Open place`}
+                style={{ display: "none" }}
+                className="pointer-events-auto absolute bottom-0 left-0 grid h-[18px] w-[18px] -translate-x-1/2 place-items-center rounded-full border-2 border-white text-white shadow-card"
+              >
+                <span className="block h-full w-full rounded-full" style={{ backgroundColor: placeColor(p.category) }} />
               </button>
             </div>
           );
@@ -503,8 +580,8 @@ export default function MapView({
                 data-ev-card
                 onClick={() => onSelectEvent?.(e.id)}
                 aria-label={`${e.title}, ${whenShort(e, eventsNow)}, ${e.venue}. Open event`}
-                style={{ width: cardW, display: "none" }}
-                className="pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center text-left"
+                style={{ width: cardW, visibility: "hidden", opacity: 0, transformOrigin: "50% 100%" }}
+                className="pointer-events-auto absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center text-left transition-[opacity,visibility] duration-150"
               >
                 <span className={cn("block w-full overflow-hidden rounded-2xl border-2 bg-surface shadow-card", sel ? "border-lime ring-2 ring-lime/40" : "border-line")}>
                   <span className="relative block w-full overflow-hidden" style={{ height: wide ? 88 : 62 }}>
@@ -589,7 +666,7 @@ export default function MapView({
       </div>
 
       {/* map credits (required by the data licence) */}
-      <p className="absolute left-4 z-10 rounded-full bg-bg/80 px-2.5 py-1 text-[10px] text-muted md:left-[var(--edge)]" style={{ top: insetTop }}>
+      <p className="absolute left-4 top-[var(--credit-top)] z-10 rounded-full bg-bg/80 px-2.5 py-1 text-[10px] text-muted md:bottom-[5.25rem] md:left-auto md:right-[var(--edge)] md:top-auto" style={{ ["--credit-top" as string]: `${insetTop}px` }}>
         <span className="hidden sm:inline">
           <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer" className="underline">OpenFreeMap</a>{" "}
           © <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer" className="underline">OpenMapTiles</a> · Data{" "}
@@ -600,14 +677,14 @@ export default function MapView({
 
       {/* zoom and locate */}
       {tileProblem && (
-        <p className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted shadow-card" style={{ top: insetTop + 36 }} role="status">
+        <p className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-line bg-surface map-glass px-3 py-1.5 text-xs font-semibold text-muted shadow-card" style={{ top: insetTop + 36 }} role="status">
           Some of the map is slow to load. Check your connection.
         </p>
       )}
 
       <div className="map-controls absolute right-4 z-10 flex flex-col items-end gap-2 md:right-[var(--edge)]" style={{ bottom: insetBottom }}>
         {locMessage && (locState === "denied" || locState === "unavailable") && (
-          <p className="max-w-[16rem] rounded-2xl border border-line bg-surface p-3 text-xs text-muted shadow-card" role="status">{locMessage}</p>
+          <p className="max-w-[16rem] rounded-2xl border border-line bg-surface map-glass p-3 text-xs text-muted shadow-card" role="status">{locMessage}</p>
         )}
         <div className="flex flex-wrap justify-end gap-2">
         {events.length > 0 && onToggleCards && (
@@ -616,7 +693,7 @@ export default function MapView({
             aria-checked={showCards}
             onClick={() => onToggleCards(!showCards)}
             title={showCards ? "Hide event posters for a clean map" : "Show event posters on the map"}
-            className={cn("flex items-center gap-2 rounded-full border bg-surface py-2 pl-3 pr-2 text-xs font-bold shadow-card hover:border-lime", showCards ? "border-lime" : "border-line")}
+            className={cn("flex items-center gap-2 rounded-full border bg-surface map-glass py-2 pl-3 pr-2 text-xs font-bold shadow-card hover:border-lime", showCards ? "border-lime" : "border-line")}
           >
             <ImageIcon size={16} className={showCards ? "text-lime" : "text-muted"} />
             <span>{wide ? "Event posters" : "Posters"}</span>
@@ -631,7 +708,7 @@ export default function MapView({
             aria-checked={showPlaces}
             onClick={() => onTogglePlaces(!showPlaces)}
             title={showPlaces ? "Hide places for a clean map" : "Show places on the map"}
-            className={cn("flex items-center gap-2 rounded-full border bg-surface py-2 pl-3 pr-2 text-xs font-bold shadow-card hover:border-lime", showPlaces ? "border-lime" : "border-line")}
+            className={cn("flex items-center gap-2 rounded-full border bg-surface map-glass py-2 pl-3 pr-2 text-xs font-bold shadow-card hover:border-lime", showPlaces ? "border-lime" : "border-line")}
           >
             <MapPinned size={16} className={showPlaces ? "text-lime" : "text-muted"} />
             <span>Places</span>
@@ -641,7 +718,7 @@ export default function MapView({
           </button>
         )}
         </div>
-        <div className="hidden flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card md:flex">
+        <div className="hidden flex-col overflow-hidden rounded-2xl border border-line bg-surface map-glass shadow-card md:flex">
           <button aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn({ duration: 200 })} className="grid h-11 w-11 place-items-center border-b border-line hover:bg-raised">
             <Plus size={20} />
           </button>
@@ -652,7 +729,7 @@ export default function MapView({
         <button
           aria-label="Show my location"
           onClick={onLocate}
-          className={cn("grid h-12 w-12 place-items-center rounded-full border shadow-card", locState === "on" ? "border-lime bg-lime text-ink" : "border-line bg-surface")}
+          className={cn("grid h-12 w-12 place-items-center rounded-full border shadow-card", locState === "on" ? "border-lime bg-lime text-ink" : "border-line bg-surface map-glass")}
         >
           <LocateFixed size={22} />
         </button>

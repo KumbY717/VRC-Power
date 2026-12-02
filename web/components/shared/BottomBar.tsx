@@ -60,7 +60,7 @@ export default function BottomBar({
       style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       aria-label="Main"
     >
-      <div className={cn("relative flex h-16 items-center rounded-full border border-line bg-surface shadow-card", more ? "gap-0.5 px-2" : "justify-between px-4")}>
+      <div className={cn("relative flex h-16 items-center rounded-full border border-line bg-surface map-glass shadow-card", more ? "gap-0.5 px-2" : "justify-between px-4")}>
         <TabButton active={tab === "home"} label={homeLabel} onClick={() => onTab("home")}>
           <HomeIcon size={22} />
         </TabButton>

@@ -25,10 +25,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-// Runs before the first paint, so a saved Joy/Deep/VRC, dark/light, contrast or text-size choice never flashes the
+// Runs before the first paint, so a saved Joy/Deep/VRC/Glass, dark/light, contrast or text-size choice never flashes the
 // default look first. It only reads this browser's saved settings (see lib/account.tsx). If you add a strict
 // Content-Security-Policy later, this inline script needs a nonce or hash.
-const PREPAINT = `(function(){try{var d=JSON.parse(localStorage.getItem("vrc-account-v1")||"null");if(!d)return;var e=document.documentElement;if(d.prefsVersion>=2){e.dataset.style=d.style==="joy"?"joy":d.style==="vrc"?"vrc":"deep";e.dataset.theme=d.theme==="dark"?"dark":"light";}if(d.contrast)e.dataset.contrast="high";if(d.textSize==="large")e.style.fontSize="18.5px";}catch(x){}})();`;
+const PREPAINT = `(function(){try{var d=JSON.parse(localStorage.getItem("vrc-account-v1")||"null");if(!d)return;var e=document.documentElement;if(d.prefsVersion>=2){e.dataset.style=d.style==="joy"?"joy":d.style==="vrc"?"vrc":d.style==="glass"?"glass":"deep";e.dataset.theme=d.theme==="dark"?"dark":"light";}if(d.contrast)e.dataset.contrast="high";else if(e.dataset.style==="glass"){var t=+d.glassClear;t=t>=0&&t<=100?t:50;e.style.setProperty("--glass-card-a",Math.round(84-t*.64)+"%");e.style.setProperty("--glass-a",Math.round(78-t*.62)+"%");}if(d.textSize==="large")e.style.fontSize="18.5px";}catch(x){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

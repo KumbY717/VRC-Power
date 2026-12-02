@@ -14,7 +14,7 @@ export default function PlacesPanel({ selectedId, onOpen, onSeeAll, stationPlace
   const { places } = usePlaces();
   if (places.length === 0) return null;
   return (
-    <section className="rounded-3xl border border-line bg-surface p-3 shadow-card" aria-label="Places to visit">
+    <section className="rounded-3xl border border-line bg-surface map-glass p-3 shadow-card" aria-label="Places to visit">
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
         <h2 className="font-heading text-base font-bold leading-tight">Places to visit</h2>
         <button onClick={onSeeAll} className="rounded-full px-2 py-1 text-xs font-bold text-lime hover:bg-lime/10">See all {places.length}</button>
