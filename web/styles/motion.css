@@ -78,3 +78,54 @@
     background-color: var(--surface);
   }
 }
+
+/* Joy, Deep and VRC draw their cards, bars and chips without the thin outline unless the person turns "Show borders"
+   on in Settings (or uses High contrast, which always keeps them). Text fields keep their outline so they stay easy to
+   find, dashed "empty" boxes keep theirs, and a focused container shows its outline so keyboard users see where they are.
+   Dividers inside a card (a line on one side only) are left alone. Glass has its own glass edges. */
+html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-borders="on"]):not([data-contrast="high"])
+  :is(.border, .border-2).border-line:not(input):not(select):not(textarea):not(.border-dashed):not(:focus-within) {
+  border-color: transparent;
+}
+
+
+/* ---------- Flow: shared glides, slides and rises (Explore first) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* the highlight that glides between choices */
+  .slide-glide {
+    transition:
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 480ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 200ms ease;
+  }
+  /* a view swapping with another one: in from the side it belongs to, out the other way */
+  @keyframes pane-in-r { from { transform: translateX(22%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes pane-in-l { from { transform: translateX(-22%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes pane-out-l { from { transform: none; opacity: 1; } to { transform: translateX(-22%); opacity: 0; } }
+  @keyframes pane-out-r { from { transform: none; opacity: 1; } to { transform: translateX(22%); opacity: 0; } }
+  .pane-in-r { animation: pane-in-r 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .pane-in-l { animation: pane-in-l 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .pane-out-l { animation: pane-out-l 420ms cubic-bezier(0.55, 0, 0.35, 1) forwards; }
+  .pane-out-r { animation: pane-out-r 420ms cubic-bezier(0.55, 0, 0.35, 1) forwards; }
+
+  /* things that build themselves in, one after another (set --i on each, 0, 1, 2...) */
+  @keyframes rise { from { transform: translateY(16px) scale(0.985); opacity: 0; } to { transform: none; opacity: 1; } }
+  .rise { animation: rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+
+  /* a page opening over a list, and the list coming back */
+  @keyframes page-in { from { transform: translateY(22px) scale(0.99); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes list-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .page-in { animation: page-in 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .list-in { animation: list-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+  /* the calendar moving to the next or the earlier month */
+  @keyframes month-next { from { transform: translateX(7%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes month-prev { from { transform: translateX(-7%); opacity: 0; } to { transform: none; opacity: 1; } }
+  .month-next { animation: month-next 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .month-prev { animation: month-prev 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+  /* the Explore tiles' little pictures drift gently */
+  @keyframes tile-float { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-5%) rotate(calc(var(--r, 0deg) + 3deg)); } }
+  .tile-float { animation: tile-float 6s ease-in-out infinite; }
+}

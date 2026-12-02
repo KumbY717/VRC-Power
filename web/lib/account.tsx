@@ -29,6 +29,10 @@ type Data = {
   style: Style;
   theme: Theme;
   contrast: boolean;
+  /** Joy, Deep and VRC: draw the thin outline around cards and buttons (off = clean, borderless). */
+  borders: boolean;
+  /** false until the person has picked a look in the first-login screen (or had settings from before it existed). */
+  themePicked: boolean;
   textSize: TextSize;
   /** Glass only: 0 = most frosted, 100 = most see-through. */
   glassClear: number;
@@ -48,6 +52,8 @@ const DEFAULT: Data = {
   style: "deep",
   theme: "light",
   contrast: false,
+  borders: false,
+  themePicked: false,
   textSize: "normal",
   glassClear: GLASS_CLEAR_DEFAULT,
   glassFx: false,
@@ -77,6 +83,9 @@ function merge(raw: unknown): Data {
     style: current ? (r.style === "joy" ? "joy" : r.style === "vrc" ? "vrc" : r.style === "glass" ? "glass" : "deep") : "deep",
     theme: current ? (r.theme === "dark" ? "dark" : "light") : "light",
     contrast: !!r.contrast,
+    borders: !!r.borders,
+    // settings saved before this screen existed count as already chosen
+    themePicked: typeof r.themePicked === "boolean" ? r.themePicked : current,
     textSize: r.textSize === "large" ? "large" : "normal",
     glassClear: clampClear(r.glassClear),
     glassFx: !!r.glassFx,
@@ -90,7 +99,9 @@ function merge(raw: unknown): Data {
 }
 
 type Ctx = Data & {
-  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
+  /** this browser's saved settings have been read (before that, the values are just the defaults) */
+  ready: boolean;
+  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "borders" | "themePicked" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
   setNotify: (key: keyof Notify, value: boolean) => void;
   updateProfile: (p: Partial<Profile>) => void;
   addMethod: (type: MethodType, number: string) => Method;
@@ -130,8 +141,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     el.dataset.style = data.style;
     if (data.contrast) el.dataset.contrast = "high";
     else delete el.dataset.contrast;
+    if (data.borders) el.dataset.borders = "on";
+    else delete el.dataset.borders;
     el.style.fontSize = data.textSize === "large" ? "18.5px" : "";
-  }, [data.style, data.theme, data.contrast, data.textSize]);
+  }, [data.style, data.theme, data.contrast, data.borders, data.textSize]);
 
   // Glass only: the clarity slider, and the opt-in effects. Nothing here runs for Joy, Deep or VRC.
   const glass = data.style === "glass";
@@ -177,8 +190,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const setDefaultMethod = useCallback((id: string) => setData((d) => ({ ...d, defaultMethodId: id })), []);
 
   const value = useMemo<Ctx>(
-    () => ({ ...data, set, setNotify, updateProfile, addMethod, removeMethod, setDefaultMethod }),
-    [data, set, setNotify, updateProfile, addMethod, removeMethod, setDefaultMethod]
+    () => ({ ...data, ready: loaded, set, setNotify, updateProfile, addMethod, removeMethod, setDefaultMethod }),
+    [data, loaded, set, setNotify, updateProfile, addMethod, removeMethod, setDefaultMethod]
   );
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

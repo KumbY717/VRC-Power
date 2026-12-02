@@ -2,6 +2,7 @@
 
 import { Check, MapPin, Star, Users } from "lucide-react";
 import EventPoster, { CategoryIcon } from "./EventPoster";
+import { FriendsLine } from "@/components/people/Person";
 import type { EventDto } from "@/lib/appTypes";
 import { categoryLabel, phase, whenShort } from "@/lib/eventInfo";
 import { formatDistance } from "@/lib/geo";
@@ -36,6 +37,7 @@ export default function EventCard({ event, now, distanceM, onClick }: { event: E
           <span className="inline-flex items-center gap-1"><Users size={13} /> {event.going} going</span>
           {event.rating.count > 0 && <span className="inline-flex items-center gap-1"><Star size={13} className="text-sun" fill="currentColor" /> {event.rating.avg.toFixed(1)} ({event.rating.count})</span>}
         </span>
+        <FriendsLine friends={event.friends} going={event.going} compact />
       </span>
     </button>
   );

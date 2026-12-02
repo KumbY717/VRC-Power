@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, BellRing, CalendarDays, CalendarPlus, Check, ExternalLink, MapPin, Navigation, Share2, Ticket, Users, Zap } from "lucide-react";
+import { ArrowLeft, BellRing, CalendarDays, CalendarPlus, Check, ExternalLink, Lock, MapPin, Pencil, Navigation, Share2, Ticket, Users, Zap } from "lucide-react";
+import EventComposer from "./EventComposer";
 import EventPoster, { CategoryIcon } from "./EventPoster";
 import { downloadEvent } from "./EventSheet";
+import { FriendsLine, PersonLink } from "@/components/people/Person";
 import Memories from "@/components/social/Memories";
 import Reviews from "@/components/social/Reviews";
 import type { EventDto, RemindKey } from "@/lib/appTypes";
@@ -39,14 +41,19 @@ export default function EventPage({
   const social = useSocial("event", event.id, () => void reload());
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const personal = event.personal;
+  const mine = !!personal?.mine;
+  const privateMine = mine && personal?.visibility === "private";
+  const located = event.lat !== 0 || event.lng !== 0; // personal events can be saved without a pin
   const ph = phase(event, now);
   const started = event.startsAt <= now;
   const here = stations.filter((s) => event.stationIds.includes(s.id));
-  const nearest = here.length ? [] : [...stations].filter((s) => s.status === "online").sort((a, b) => distanceM(a, event) - distanceM(b, event)).slice(0, 1);
+  const nearest = here.length || !located ? [] : [...stations].filter((s) => s.status === "online").sort((a, b) => distanceM(a, event) - distanceM(b, event)).slice(0, 1);
   const list = here.length ? here : nearest;
   const link = safeLink(event.link);
   const hasPoster = !!posterUrl(event);
-  const away = pos ? distanceM(pos, event) : null;
+  const away = pos && located ? distanceM(pos, event) : null;
 
   async function going(on: boolean, remind: RemindKey | null = event.remind) {
     if (busy) return;
@@ -83,6 +90,11 @@ export default function EventPage({
           {ph === "soon" && <span className="rounded-full bg-sun px-3 py-1 text-ink">Starting soon</span>}
           {ph === "ended" && <span className="rounded-full bg-raised px-3 py-1 text-muted">Finished</span>}
           {event.promoted && <span className="rounded-full bg-warn px-3 py-1 text-ink">Promoted</span>}
+          {personal && (
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-white" style={{ backgroundColor: mine ? "#7c3aed" : "#db2777" }}>
+              {privateMine ? <><Lock size={12} /> Only you can see this</> : mine ? <><Users size={12} /> {personal?.visibility === "family" ? "Shared with family" : "Shared with friends"}</> : <>A friend&apos;s plan</>}
+            </span>
+          )}
         </div>
         <h1 className="font-heading text-3xl font-bold leading-tight">{event.title}</h1>
         {event.summary && <p className="mt-1 text-base font-semibold text-muted">{event.summary}</p>}
@@ -99,11 +111,13 @@ export default function EventPage({
           </span>
         </li>
         {event.price && <li className="flex items-start gap-3"><Ticket size={18} className="mt-0.5 shrink-0 text-lime" /><span className="font-semibold">{event.price}</span></li>}
-        <li className="flex items-start gap-3"><Users size={18} className="mt-0.5 shrink-0 text-lime" /><span className="font-semibold">{event.going} going</span></li>
+        <li className="flex items-start gap-3"><Users size={18} className="mt-0.5 shrink-0 text-lime" /><span className="space-y-1.5"><span className="block font-semibold">{event.going} going</span><FriendsLine friends={event.friends} going={event.going} /></span></li>
+        {personal && !mine && <li className="flex items-start gap-3 text-sm"><span className="mt-0.5 shrink-0 text-lime">•</span><span>Planned by <PersonLink id={personal.ownerId} name={personal.owner} className="inline text-lime" /></span></li>}
       </ul>
 
       {ph !== "ended" && (
         <div className="space-y-3 rounded-3xl border-2 border-line bg-surface p-4">
+          {!privateMine && (
           <button
             onClick={() => void going(!event.goingMe, null)}
             disabled={busy}
@@ -112,7 +126,8 @@ export default function EventPage({
           >
             {event.goingMe ? <><Check size={20} strokeWidth={3} /> You&apos;re going</> : "I'm going"}
           </button>
-          {event.goingMe && (
+          )}
+          {(event.goingMe || privateMine) && (
             <fieldset>
               <legend className="mb-2 flex items-center gap-2 text-sm font-bold"><BellRing size={16} className="text-lime" /> Remind me</legend>
               <div className="flex flex-wrap gap-2">
@@ -139,9 +154,10 @@ export default function EventPage({
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onDirections} className="col-span-2 flex items-center justify-center gap-2 rounded-full bg-lime py-3 text-sm font-bold text-ink hover:brightness-105"><Navigation size={16} /> Directions</button>
-        <button onClick={onShowMap} className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><MapPin size={16} /> Show on map</button>
-        <button onClick={() => void share()} className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><Share2 size={16} /> Share</button>
+        {located && <button onClick={onDirections} className="col-span-2 flex items-center justify-center gap-2 rounded-full bg-lime py-3 text-sm font-bold text-ink hover:brightness-105"><Navigation size={16} /> Directions</button>}
+        {located && <button onClick={onShowMap} className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><MapPin size={16} /> Show on map</button>}
+        {mine && <button onClick={() => setEditing(true)} className="col-span-2 flex items-center justify-center gap-2 rounded-full bg-lime py-3 text-sm font-bold text-ink hover:brightness-105"><Pencil size={16} /> Change or delete</button>}
+        {!privateMine && <button onClick={() => void share()} className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><Share2 size={16} /> Share</button>}
         <button onClick={() => downloadEvent(event)} className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><CalendarPlus size={16} /> Add to calendar</button>
         {link && <a href={link} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><ExternalLink size={16} /> More info</a>}
       </div>
@@ -180,6 +196,16 @@ export default function EventPage({
       <button onClick={onBack} className="mb-4 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold hover:border-lime"><ArrowLeft size={18} /> Events</button>
       <div className="grid gap-8 md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         {left}
+        {personal ? (
+          <div className="self-start rounded-3xl border-2 border-dashed border-line p-6 text-sm text-muted">
+            <p className="font-heading text-lg font-bold text-fg">{mine ? "Your own plan" : "A friend's plan"}</p>
+            <p className="mt-1">
+              {mine
+                ? privateMine ? "Only you can see this. It shows on your calendar, and you can set a reminder." : personal?.visibility === "family" ? "Your family can see it on their calendars and say they're going." : "Your friends can see it on their calendars and say they're going."
+                : "It's on your calendar because a friend shared it. Say you're going and set a reminder if you like."}
+            </p>
+          </div>
+        ) : (
         <div className="space-y-8">
           <section aria-labelledby="ev-rate">
             <h2 id="ev-rate" className="mb-3 font-heading text-2xl font-bold">Ratings</h2>
@@ -190,7 +216,9 @@ export default function EventPage({
             <Memories social={social} title={event.title} canPost={started} notYet="Memories open when the event starts. Come back to share yours." now={now} onToast={onToast} />
           </section>
         </div>
+        )}
       </div>
+      {editing && <EventComposer event={event} onClose={() => setEditing(false)} onDone={(_id, deleted) => { setEditing(false); if (deleted) onBack(); }} onToast={onToast} />}
       {zoom && hasPoster && (
         <div className="anim-fade fixed inset-0 z-[80] grid cursor-zoom-out place-items-center bg-black/85 p-4" onClick={() => setZoom(false)} role="dialog" aria-label="Poster">
           {/* eslint-disable-next-line @next/next/no-img-element */}

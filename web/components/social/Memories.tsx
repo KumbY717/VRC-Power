@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Camera, Heart, ImageIcon, Play } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
 import Composer from "./Composer";
+import { PersonLink, RelationBadge } from "@/components/people/Person";
+import { usePeople } from "@/lib/people";
 import StoryViewer from "./StoryViewer";
 import { ago } from "@/lib/events";
 import type { useSocial } from "@/lib/social";
@@ -28,7 +30,11 @@ export default function Memories({
 }) {
   const [composing, setComposing] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
-  const posts = social.data?.posts ?? [];
+  const [circle, setCircle] = useState(false); // only memories from friends and people you follow
+  const people = usePeople();
+  const all = social.data?.posts ?? [];
+  const hasCircle = all.some((p) => !p.mine && people.connected(p.authorId));
+  const posts = circle ? all.filter((p) => p.mine || people.connected(p.authorId)) : all;
 
   return (
     <div className="space-y-4">
@@ -60,6 +66,14 @@ export default function Memories({
         </div>
       )}
 
+      {(hasCircle || circle) && (
+        <div className="flex gap-2" role="group" aria-label="Whose memories">
+          {([[false, "Everyone"], [true, "Friends & following"]] as const).map(([v, label]) => (
+            <button key={label} onClick={() => setCircle(v)} aria-pressed={circle === v} className={cn("rounded-full border-2 px-3.5 py-1.5 text-xs font-bold", circle === v ? "border-lime bg-lime text-ink" : "border-line text-muted hover:border-lime")}>{label}</button>
+          ))}
+        </div>
+      )}
+
       {posts.length > 0 && (
         <ul className="grid grid-cols-2 gap-3">
           {posts.map((p) => (
@@ -80,7 +94,7 @@ export default function Memories({
                 <div className="space-y-1 p-3">
                   <p className="flex items-center gap-2 text-xs">
                     <Avatar id={p.tone} size={22} />
-                    <span className="min-w-0 flex-1 truncate font-bold">{p.mine ? "You" : p.author}</span>
+                    {p.mine ? <span className="min-w-0 flex-1 truncate font-bold">You</span> : <><PersonLink id={p.authorId} name={p.author} className="min-w-0 max-w-full" /><RelationBadge id={p.authorId} /><span className="flex-1" /></>}
                     <span className="shrink-0 text-muted">{ago(p.at, now)}</span>
                   </p>
                   {p.photos > 0 && p.text && <p className="line-clamp-2 text-sm">{p.text}</p>}

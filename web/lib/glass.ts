@@ -1,4 +1,4 @@
-// Glass style helpers: the "clarity" slider and the opt-in effects (pointer glow, click ripple, refraction).
+// Glass style helpers: the "clarity" slider and the opt-in effects (pointer glow and reflection, refraction).
 // Plain DOM + CSS only, and nothing here runs unless the person turned it on, so Glass stays light by default.
 
 /** 0 = most frosted, 100 = most see-through. */
@@ -35,14 +35,12 @@ export function refractSupported(): boolean {
 
 const GLASS = ".shadow-card.bg-surface, .map-glass.bg-surface";
 
-/** Pointer glow + reflection streak (hover) and a ring ripple (press) on the glass card under the pointer. Returns a stop function. */
+/** Pointer glow + reflection streak on the glass card under the pointer. Returns a stop function. */
 export function startGlassFx(): () => void {
   let cur: HTMLElement | null = null;
   let raf = 0;
   let x = 0;
   let target: Element | null = null;
-  const canRipple = typeof CSS !== "undefined" && "registerProperty" in CSS;
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const release = () => {
     if (!cur) return;
@@ -76,26 +74,10 @@ export function startGlassFx(): () => void {
     target = null;
     if (!raf) raf = requestAnimationFrame(frame);
   };
-  const down = (e: PointerEvent) => {
-    if (!canRipple || calm.matches || !e.isPrimary || e.button > 0) return;
-    const el = (e.target as Element | null)?.closest?.(GLASS) as HTMLElement | null;
-    if (!el || typeof el.animate !== "function") return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--cx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--cy", `${e.clientY - r.top}px`);
-    const reach = Math.min(240, Math.max(r.width, r.height) * 0.8);
-    el.animate([{ "--rr": "0px", "--ra": 0.6 }, { "--rr": `${reach}px`, "--ra": 0 }] as Keyframe[], {
-      duration: 650,
-      easing: "cubic-bezier(0.3, 0.5, 0.5, 1)",
-    });
-  };
-
   document.addEventListener("pointermove", move, { passive: true });
-  document.addEventListener("pointerdown", down, { passive: true });
   document.documentElement.addEventListener("pointerleave", leave);
   return () => {
     document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerdown", down);
     document.documentElement.removeEventListener("pointerleave", leave);
     if (raf) cancelAnimationFrame(raf);
     release();

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
+import { PersonLink, RelationBadge } from "@/components/people/Person";
 import { StarPicker, StarRow } from "./Stars";
 import type { useSocial } from "@/lib/social";
 import { cn } from "@/lib/cn";
@@ -124,7 +125,7 @@ export default function Reviews({
               <Avatar id={r.tone} size={36} />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 text-sm">
-                  <span className="font-bold">{r.mine ? "You" : r.author}</span>
+                  {r.mine ? <span className="font-bold">You</span> : <><PersonLink id={r.authorId} name={r.author} /><RelationBadge id={r.authorId} /></>}
                   <StarRow value={r.rating} size={12} />
                   <span className="text-xs text-muted">{ago(r.at, now)}</span>
                 </p>

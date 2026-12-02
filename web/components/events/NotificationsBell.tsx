@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, CalendarDays, MapPin, Megaphone, X } from "lucide-react";
+import { Bell, BellRing, CalendarDays, MapPin, Megaphone, UserPlus, Users, X } from "lucide-react";
 import type { NotificationDto } from "@/lib/appTypes";
 import { cn } from "@/lib/cn";
 import { ago, useEvents } from "@/lib/events";
+import { usePeople } from "@/lib/people";
 import { usePlaces } from "@/lib/places";
 
 /**
@@ -14,6 +15,7 @@ import { usePlaces } from "@/lib/places";
 export default function NotificationsBell({ onOpen }: { onOpen: (kind: "event" | "place", id: string) => void }) {
   const { notes, unread, markSeen, byId, now } = useEvents();
   const { byId: placeById } = usePlaces();
+  const people = usePeople();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<NotificationDto[]>([]);
   const panel = useRef<HTMLDivElement>(null);
@@ -74,8 +76,8 @@ export default function NotificationsBell({ onOpen }: { onOpen: (kind: "event" |
                   {list.map((n) => {
                     const ev = n.eventId ? byId(n.eventId) : undefined;
                     const pl = !ev && n.placeId ? placeById(n.placeId) : undefined;
-                    const target: { kind: "event" | "place"; id: string } | null = ev ? { kind: "event", id: ev.id } : pl ? { kind: "place", id: pl.id } : null;
-                    const Icon = n.kind === "reminder" ? BellRing : n.kind === "place" ? MapPin : n.kind === "event" ? CalendarDays : Megaphone;
+                    const target: { kind: "event" | "place" | "person" | "family"; id: string } | null = ev ? { kind: "event", id: ev.id } : pl ? { kind: "place", id: pl.id } : n.kind === "family" ? { kind: "family", id: "" } : n.personId ? { kind: "person", id: n.personId } : null;
+                    const Icon = (n.kind === "friend" || n.kind === "family") ? Users : n.kind === "follow" ? UserPlus : n.kind === "reminder" ? BellRing : n.kind === "place" ? MapPin : n.kind === "event" ? CalendarDays : Megaphone;
                     const body = (
                       <>
                         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", n.unread ? "bg-lime text-ink" : "bg-raised text-muted")}>
@@ -97,7 +99,9 @@ export default function NotificationsBell({ onOpen }: { onOpen: (kind: "event" |
                             className={cn(cls, "hover:bg-raised")}
                             onClick={() => {
                               setOpen(false);
-                              onOpen(target.kind, target.id);
+                              if (target.kind === "family") people.openFamily();
+                              else if (target.kind === "person") people.openProfile(target.id);
+                              else onOpen(target.kind, target.id);
                             }}
                           >
                             {body}

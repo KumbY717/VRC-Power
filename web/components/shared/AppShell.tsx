@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AccountScreen from "@/components/account/AccountScreen";
+import ThemePicker from "@/components/account/ThemePicker";
 import TopUp from "@/components/account/TopUp";
 import AdminApp from "@/components/admin/AdminApp";
 import AgentApp from "@/components/agent/AgentApp";
 import AuthFlow from "@/components/auth/AuthFlow";
 import EventsScreen from "@/components/events/EventsScreen";
 import HomeScreen, { HomeRequest } from "@/components/home/HomeScreen";
+import ExploreScreen, { ExploreView } from "@/components/events/ExploreScreen";
+import PeopleScreen from "@/components/people/PeopleScreen";
 import PlacesScreen from "@/components/places/PlacesScreen";
 import Landing from "@/components/landing/Landing";
 import ActiveRental from "@/components/rental/ActiveRental";
@@ -15,6 +18,7 @@ import OverdueNotice from "@/components/rental/OverdueNotice";
 import ScanScreen, { ScanRequest } from "@/components/scan/ScanScreen";
 import BottomBar, { Tab } from "./BottomBar";
 import Mascot from "./Mascot";
+import PeopleProvider from "@/components/people/PeopleProvider";
 import { AccountProvider, useAccount } from "@/lib/account";
 import { AdminProvider } from "@/lib/admin";
 import { EventsProvider } from "@/lib/events";
@@ -24,23 +28,35 @@ import "@/styles/motion.css";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { LocationProvider } from "@/lib/location";
 import { cn } from "@/lib/cn";
+import { PeopleRequest, usePeople } from "@/lib/people";
+import { useMedia } from "@/lib/useMedia";
 import { callApi } from "@/lib/api";
 import { RULES } from "@/lib/mock";
 import { AppProvider, useApp } from "@/lib/store";
 
-/** The customer app: Home map, Scan, Account. */
+/** The bottom bar for customers: it knows about unread messages, and steps aside while a chat is open on a phone. */
+function CustomerBar({ tab, onTab, onScan }: { tab: Tab; onTab: (t: Tab) => void; onScan: () => void }) {
+  const people = usePeople();
+  const wide = useMedia("(min-width: 768px)");
+  if (people.immersive && !wide) return null;
+  return <BottomBar tab={tab} onTab={onTab} onScan={onScan} more peopleBadge={people.badge} />;
+}
+
+/** The customer app: Home map, Explore (events and places), Scan, People, Account. */
 function CustomerApp() {
   const { rental } = useApp();
   const { session } = useAuth();
-  const { updateProfile } = useAccount();
+  const { updateProfile, ready, themePicked } = useAccount();
   const [tab, setTab] = useState<Tab>("home");
   const [scan, setScan] = useState<ScanRequest | null>(null);
   const [rentalOpen, setRentalOpen] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [resumeRef, setResumeRef] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  // the Events and Places tabs stay mounted once opened (so their scroll and open page are kept); `visited` says which
-  const [visited, setVisited] = useState({ events: false, places: false });
+  // the Explore (Events | Places) and People tabs stay mounted once opened (so their scroll and open page are kept)
+  const [visited, setVisited] = useState({ explore: false, people: false });
+  const [exploreView, setExploreView] = useState<ExploreView>("events");
+  const [peopleReq, setPeopleReq] = useState<PeopleRequest | null>(null);
   const [eventReq, setEventReq] = useState<{ id: string | null; n: number } | null>(null);
   const [placeReq, setPlaceReq] = useState<{ id: string | null; n: number } | null>(null);
   const [homeReq, setHomeReq] = useState<HomeRequest | null>(null);
@@ -48,14 +64,21 @@ function CustomerApp() {
 
   function goTab(t: Tab) {
     setTab(t);
-    if (t === "events" || t === "places") setVisited((v) => (v[t] ? v : { ...v, [t]: true }));
+    if (t === "explore" || t === "people") setVisited((v) => (v[t] ? v : { ...v, [t]: true }));
   }
+  /** Opens the People tab on a section, maybe straight into one chat. */
+  const openPeople = useCallback((req: { section: PeopleRequest["section"]; tab?: PeopleRequest["tab"]; chat?: string }) => {
+    setPeopleReq({ ...req, n: ++asks.current });
+    setVisited((v) => (v.people ? v : { ...v, people: true }));
+    setTab("people");
+  }, []);
   /** Opens one event's or place's own page, or (with null) the tab's list. */
   function openPage(kind: "event" | "place", id: string | null) {
     const ask = { id, n: ++asks.current };
     if (kind === "event") setEventReq(ask);
     else setPlaceReq(ask);
-    goTab(kind === "event" ? "events" : "places");
+    setExploreView(kind === "event" ? "events" : "places");
+    goTab("explore");
   }
   /** Back on the map, with something selected or directions started. */
   function showOnMap(kind: HomeRequest["kind"], id: string, action: HomeRequest["action"] = "select") {
@@ -95,7 +118,7 @@ function CustomerApp() {
   }
 
   return (
-    <>
+    <PeopleProvider onOpenTarget={(k, id) => openPage(k, id)} onOpenPeople={openPeople} onToast={setToast}>
       {/* Home stays mounted so the map keeps its position between tabs */}
       <div className={cn("absolute inset-0", tab !== "home" && "hidden")}>
         <HomeScreen
@@ -111,31 +134,40 @@ function CustomerApp() {
           onOpenPlaces={() => openPage("place", null)}
         />
       </div>
-      {visited.events && (
-        <div className={cn("absolute inset-0", tab !== "events" && "hidden")}>
-          <EventsScreen
-            request={eventReq}
-            onDirections={(id) => showOnMap("event", id, "directions")}
-            onShowMap={(id) => showOnMap("event", id)}
-            onPickStation={(id) => showOnMap("station", id)}
-            onToast={setToast}
+      {visited.explore && (
+        <div className={cn("absolute inset-0", tab !== "explore" && "hidden")}>
+          <ExploreScreen
+            view={exploreView}
+            onView={setExploreView}
+            events={
+              <EventsScreen
+                request={eventReq}
+                onDirections={(id) => showOnMap("event", id, "directions")}
+                onShowMap={(id) => showOnMap("event", id)}
+                onPickStation={(id) => showOnMap("station", id)}
+                onToast={setToast}
+              />
+            }
+            places={
+              <PlacesScreen
+                request={placeReq}
+                onDirections={(id) => showOnMap("place", id, "directions")}
+                onShowMap={(id) => showOnMap("place", id)}
+                onPickStation={(id) => showOnMap("station", id)}
+                onToast={setToast}
+              />
+            }
           />
         </div>
       )}
-      {visited.places && (
-        <div className={cn("absolute inset-0", tab !== "places" && "hidden")}>
-          <PlacesScreen
-            request={placeReq}
-            onDirections={(id) => showOnMap("place", id, "directions")}
-            onShowMap={(id) => showOnMap("place", id)}
-            onPickStation={(id) => showOnMap("station", id)}
-            onToast={setToast}
-          />
+      {visited.people && (
+        <div className={cn("absolute inset-0", tab !== "people" && "hidden")}>
+          <PeopleScreen request={peopleReq} active={tab === "people"} onToast={setToast} onOpenTarget={(k, id) => openPage(k, id)} onStation={(id) => showOnMap("station", id)} />
         </div>
       )}
       {tab === "account" && <AccountScreen onTopUp={() => setTopUpOpen(true)} onToast={setToast} />}
 
-      <BottomBar tab={tab} onTab={goTab} onScan={() => openScan()} more />
+      <CustomerBar tab={tab} onTab={goTab} onScan={() => openScan()} />
 
       {scan && (
         <ScanScreen
@@ -165,6 +197,7 @@ function CustomerApp() {
       {rentalOpen && <ActiveRental onClose={() => setRentalOpen(false)} />}
 
       <OverdueNotice />
+      {ready && !themePicked && <ThemePicker />}
 
       {toast && (
         <div
@@ -174,7 +207,7 @@ function CustomerApp() {
           {toast}
         </div>
       )}
-    </>
+    </PeopleProvider>
   );
 }
 

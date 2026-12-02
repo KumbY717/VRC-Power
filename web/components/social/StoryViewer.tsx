@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Flag, Heart, Trash2, X } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
+import { PersonLink, RelationBadge } from "@/components/people/Person";
 import type { SocialPostDto } from "@/lib/appTypes";
 import { ago } from "@/lib/events";
 import { photoUrl } from "@/lib/social";
@@ -115,7 +116,7 @@ export default function StoryViewer({
           <div className="pointer-events-auto mt-3 flex items-center gap-3 text-white">
             <Avatar id={post.tone} size={36} />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-sm font-bold">{post.mine ? "You" : post.author}</p>
+              <p className="flex items-center gap-2 text-sm font-bold">{post.mine ? "You" : <><PersonLink id={post.authorId} name={post.author} className="text-white" /><RelationBadge id={post.authorId} /></>}</p>
               <p className="truncate text-xs text-white/80">{title} · {ago(post.at, now)}</p>
             </div>
             <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-black/40 hover:bg-black/60">

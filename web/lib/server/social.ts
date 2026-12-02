@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import type { AdminPostDto, AdminReviewDto, RatingSummary, SocialDto, StoryGroupDto, TargetKind } from "@/lib/appTypes";
 import { shortName } from "@/lib/placeInfo";
 import { audit } from "./audit";
 import { db } from "./db";
 import { ApiError, bad, str } from "./http";
+import { followingIds, toneOf } from "./people";
 
 const DAY = 86_400_000;
 export const MAX_PHOTOS = 5;
@@ -15,8 +15,7 @@ export function kindOf(v: unknown): TargetKind {
   throw bad();
 }
 
-/** Same person, same colour and cartoon face every time, without giving anything away about them. */
-export const toneOf = (userId: string): number => parseInt(createHash("sha256").update(userId).digest("hex").slice(0, 4), 16) % 6;
+export { toneOf };
 
 /** The place or event must exist and be visible. Ratings and memories on events open when the event starts. */
 async function assertTarget(kind: TargetKind, id: string): Promise<void> {
@@ -25,8 +24,8 @@ async function assertTarget(kind: TargetKind, id: string): Promise<void> {
     if (!p || p.status !== "published") throw new ApiError(404, "not_found", "That place isn't available.");
     return;
   }
-  const e = await db.event.findUnique({ where: { id }, select: { status: true, startsAt: true } });
-  if (!e || e.status !== "published") throw new ApiError(404, "not_found", "That event isn't available.");
+  const e = await db.event.findUnique({ where: { id }, select: { status: true, startsAt: true, ownerId: true } });
+  if (!e || e.status !== "published" || e.ownerId) throw new ApiError(404, "not_found", "That event isn't available.");
   if (e.startsAt.getTime() > Date.now()) throw bad("Ratings and memories open when the event starts.");
 }
 
@@ -83,6 +82,7 @@ export async function socialFor(userId: string, kind: TargetKind, id: string): P
     mine: mine ? { rating: mine.rating, comment: mine.comment } : null,
     reviews: (reviews as R[]).filter((r) => r.comment || r.userId === userId).map((r) => ({
       id: r.id,
+      authorId: r.userId,
       author: shortName(r.user.name),
       tone: toneOf(r.userId),
       rating: r.rating,
@@ -92,6 +92,7 @@ export async function socialFor(userId: string, kind: TargetKind, id: string): P
     })),
     posts: (posts as P[]).map((p) => ({
       id: p.id,
+      authorId: p.userId,
       author: shortName(p.user.name),
       tone: toneOf(p.userId),
       text: p.text,
@@ -172,26 +173,29 @@ export async function postPhoto(viewer: { id: string; role: string }, postId: st
 /* ------------------------------------------------------------------ the stories strip */
 
 /** Places and events with memories posted in the last two weeks, newest first. */
-export async function storyGroups(): Promise<StoryGroupDto[]> {
+export async function storyGroups(userId: string): Promise<StoryGroupDto[]> {
+  const followed = new Set(await followingIds(userId));
   const rows = await db.post.findMany({
     where: { status: "visible", createdAt: { gte: new Date(Date.now() - 14 * DAY) } },
     orderBy: { createdAt: "desc" },
     take: 300,
-    select: { targetKind: true, targetId: true, createdAt: true },
+    select: { targetKind: true, targetId: true, createdAt: true, userId: true },
   });
   const groups = new Map<string, StoryGroupDto>();
-  for (const r of rows as { targetKind: string; targetId: string; createdAt: Date }[]) {
+  for (const r of rows as { targetKind: string; targetId: string; createdAt: Date; userId: string }[]) {
     const key = `${r.targetKind}:${r.targetId}`;
     const g = groups.get(key);
-    if (g) g.count++;
-    else groups.set(key, { kind: r.targetKind as TargetKind, id: r.targetId, title: "", category: "", count: 1, latestAt: r.createdAt.getTime() });
+    if (g) {
+      g.count++;
+      if (followed.has(r.userId)) g.fromFollowed = true;
+    } else groups.set(key, { kind: r.targetKind as TargetKind, id: r.targetId, title: "", category: "", count: 1, latestAt: r.createdAt.getTime(), fromFollowed: followed.has(r.userId) });
   }
   const list = Array.from(groups.values());
   const placeIds = list.filter((g) => g.kind === "place").map((g) => g.id);
   const eventIds = list.filter((g) => g.kind === "event").map((g) => g.id);
   const [places, events] = await Promise.all([
     placeIds.length ? db.place.findMany({ where: { id: { in: placeIds }, status: "published" }, select: { id: true, name: true, category: true } }) : [],
-    eventIds.length ? db.event.findMany({ where: { id: { in: eventIds }, status: "published" }, select: { id: true, title: true, category: true } }) : [],
+    eventIds.length ? db.event.findMany({ where: { id: { in: eventIds }, status: "published", ownerId: null }, select: { id: true, title: true, category: true } }) : [],
   ]);
   const names = new Map<string, { t: string; c: string }>();
   for (const p of places as { id: string; name: string; category: string }[]) names.set(`place:${p.id}`, { t: p.name, c: p.category });
@@ -199,7 +203,7 @@ export async function storyGroups(): Promise<StoryGroupDto[]> {
   return list
     .filter((g) => names.has(`${g.kind}:${g.id}`))
     .map((g) => ({ ...g, title: names.get(`${g.kind}:${g.id}`)!.t, category: names.get(`${g.kind}:${g.id}`)!.c }))
-    .sort((a, b) => b.latestAt - a.latestAt)
+    .sort((a, b) => Number(b.fromFollowed) - Number(a.fromFollowed) || b.latestAt - a.latestAt)
     .slice(0, 24);
 }
 

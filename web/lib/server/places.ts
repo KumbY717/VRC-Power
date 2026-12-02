@@ -1,10 +1,11 @@
-import type { AdminPlaceDto, PlaceCategory, PlaceDto } from "@/lib/appTypes";
+import type { AdminPlaceDto, PersonLite, PlaceCategory, PlaceDto } from "@/lib/appTypes";
 import { safeLink } from "@/lib/eventInfo";
 import { positionProblem } from "@/lib/geo";
 import { PLACE_CATEGORY_IDS } from "@/lib/placeInfo";
 import { audit } from "./audit";
 import { db } from "./db";
 import { ApiError, bad, oneOf, str } from "./http";
+import { friendIds, liteUsers } from "./people";
 import { memoryCounts, ratingSummaries } from "./social";
 
 const A = (a: { id: string }) => ({ actorId: a.id, actorRole: "admin" });
@@ -14,7 +15,7 @@ type Row = {
   hours: string; price: string; phone: string; link: string; stationIds: string; featured: boolean; status: string; coverVer: number; createdAt: Date;
 };
 
-async function dtos(rows: Row[]): Promise<Omit<PlaceDto, "saved">[]> {
+async function dtos(rows: Row[]): Promise<Omit<PlaceDto, "saved" | "friends">[]> {
   const ids = rows.map((r) => r.id);
   const [ratings, memories] = await Promise.all([ratingSummaries("place", ids), memoryCounts("place", ids)]);
   return rows.map((r) => ({
@@ -43,7 +44,21 @@ export async function publicPlaces(userId: string): Promise<PlaceDto[]> {
   const rows = await db.place.findMany({ where: { status: "published" }, orderBy: [{ featured: "desc" }, { name: "asc" }], take: 300 });
   const saved = await db.placeSave.findMany({ where: { userId }, select: { placeId: true } });
   const set = new Set(saved.map((s: { placeId: string }) => s.placeId));
-  return (await dtos(rows)).map((p) => ({ ...p, saved: set.has(p.id) }));
+  // friends who saved each place (up to 5), so a place can say "Tendai M. and 2 friends saved this"
+  const friends = await friendIds(userId);
+  const byPlace = new Map<string, PersonLite[]>();
+  if (friends.length && rows.length) {
+    const theirs: { userId: string; placeId: string }[] = await db.placeSave.findMany({ where: { userId: { in: friends }, placeId: { in: rows.map((r: Row) => r.id) } }, select: { userId: true, placeId: true }, take: 800 });
+    const people = await liteUsers(theirs.map((t) => t.userId));
+    for (const t of theirs) {
+      const p = people.get(t.userId);
+      if (!p) continue;
+      const list = byPlace.get(t.placeId) ?? [];
+      if (list.length < 5) list.push(p);
+      byPlace.set(t.placeId, list);
+    }
+  }
+  return (await dtos(rows)).map((p) => ({ ...p, saved: set.has(p.id), friends: byPlace.get(p.id) ?? [] }));
 }
 
 export async function adminPlaces(): Promise<AdminPlaceDto[]> {

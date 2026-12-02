@@ -1,7 +1,7 @@
 // The shapes the server sends and the app shows. Money here is in dollars (credits); the database keeps cents.
 
 // refunds and admin adjustments are added when the admin dashboard goes live
-export type TxnKind = "rental" | "topup" | "purchase" | "overdue";
+export type TxnKind = "rental" | "topup" | "purchase" | "overdue" | "gift" | "family";
 
 export type TxnDto = {
   id: string;
@@ -302,20 +302,29 @@ export type EventDto = {
   /** the reminder this person asked for, if any */
   remind: RemindKey | null;
   rating: RatingSummary;
+  /** friends of this person who are going (up to 5) */
+  friends: PersonLite[];
+  /** set for a personal event (made by a customer): it only shows in the calendar */
+  personal: PersonalInfo | null;
 };
+
+/** Who made a personal event and who can see it. */
+export type PersonalInfo = { ownerId: string; owner: string; tone: number; mine: boolean; visibility: "private" | "friends" | "family" };
 
 export type RemindKey = "1h" | "3h" | "1d";
 export type RatingSummary = { avg: number; count: number };
 
-export type AdminEventDto = Omit<EventDto, "goingMe" | "remind"> & { status: "published" | "hidden"; createdAt: number };
+export type AdminEventDto = Omit<EventDto, "goingMe" | "remind" | "friends" | "personal"> & { status: "published" | "hidden"; createdAt: number };
 
 export type NotificationDto = {
   id: string;
-  kind: "event" | "place" | "reminder" | "info";
+  kind: "event" | "place" | "reminder" | "friend" | "follow" | "family" | "info";
   title: string;
   body: string;
   eventId: string | null;
   placeId: string | null;
+  /** the person a friend or follow notification is about */
+  personId: string | null;
   at: number;
   unread: boolean;
 };
@@ -346,12 +355,14 @@ export type PlaceDto = {
   /** how many memories people have posted */
   memories: number;
   saved: boolean;
+  /** friends of this person who saved it (up to 5) */
+  friends: PersonLite[];
 };
 
-export type AdminPlaceDto = Omit<PlaceDto, "saved"> & { status: "published" | "hidden"; createdAt: number };
+export type AdminPlaceDto = Omit<PlaceDto, "saved" | "friends"> & { status: "published" | "hidden"; createdAt: number };
 
-export type SocialReviewDto = { id: string; author: string; tone: number; rating: number; comment: string; at: number; mine: boolean };
-export type SocialPostDto = { id: string; author: string; tone: number; text: string; at: number; photos: number; likes: number; liked: boolean; mine: boolean };
+export type SocialReviewDto = { id: string; authorId: string; author: string; tone: number; rating: number; comment: string; at: number; mine: boolean };
+export type SocialPostDto = { id: string; authorId: string; author: string; tone: number; text: string; at: number; photos: number; likes: number; liked: boolean; mine: boolean };
 export type SocialDto = {
   summary: RatingSummary & { dist: number[] };
   mine: { rating: number; comment: string } | null;
@@ -359,7 +370,69 @@ export type SocialDto = {
   posts: SocialPostDto[];
 };
 /** A row in the stories strip: a place or event that has fresh memories. */
-export type StoryGroupDto = { kind: TargetKind; id: string; title: string; category: string; count: number; latestAt: number };
+export type StoryGroupDto = { kind: TargetKind; id: string; title: string; category: string; count: number; latestAt: number; /** some of these memories are from people you follow */ fromFollowed: boolean };
 
 export type AdminPostDto = { id: string; author: string; kind: TargetKind; target: string; text: string; photos: number; reports: number; status: "visible" | "hidden"; at: number };
 export type AdminReviewDto = { id: string; author: string; kind: TargetKind; target: string; rating: number; comment: string; at: number };
+
+/* ------------------------------------------------------------------ people: follows, friends, profiles */
+
+/** What other people see of someone: a short name ("Tendai M.") and the colour and face made from their id. */
+export type PersonLite = { id: string; name: string; tone: number };
+/** The friend tag is only shown to the person themselves and their friends. */
+export type PersonDto = PersonLite & { tag?: string; /** in my family: counts as a friend automatically */ kin?: boolean };
+
+export type PeopleState = {
+  me: PersonDto & { tag: string };
+  friends: PersonDto[];
+  /** requests other people sent to me, and the ones I sent */
+  incoming: PersonDto[];
+  outgoing: PersonDto[];
+  following: PersonDto[];
+  followers: PersonDto[];
+};
+
+export type ProfileMemoryDto = { id: string; kind: TargetKind; targetId: string; title: string; text: string; photos: number; at: number };
+export type ProfilePlanDto = { id: string; title: string; venue: string; startsAt: number; endsAt: number; category: EventCategory };
+export type PersonProfileDto = {
+  person: PersonDto;
+  self: boolean;
+  friend: boolean;
+  requestSent: boolean;
+  requestReceived: boolean;
+  following: boolean;
+  followsYou: boolean;
+  counts: { followers: number; following: number; friends: number };
+  memories: ProfileMemoryDto[];
+  /** public events they said they're going to; only friends get to see these */
+  plans: ProfilePlanDto[];
+};
+
+/* ------------------------------------------------------------------ chat and families */
+
+export type ChatKind = "text" | "photo" | "moment" | "credits" | "event" | "place" | "station";
+/** What a shared event, place, power bank station or memory looked like when it was looked up. */
+export type ChatCardDto = { title: string; sub: string; category?: string; startsAt?: number; endsAt?: number; photos?: number; /** a memory: the place or event it was posted at */ target?: { kind: "event" | "place"; id: string } };
+export type MessageDto = {
+  id: string;
+  mine: boolean;
+  from: PersonLite;
+  kind: ChatKind;
+  text: string;
+  refId: string | null;
+  /** dollars, for a credits message */
+  amount: number | null;
+  photo: boolean;
+  at: number;
+  card: ChatCardDto | null;
+};
+export type ThreadHead = { key: string; kind: "dm" | "family"; id: string; name: string; tone: number; tag?: string; kin: boolean };
+export type ThreadDto = ThreadHead & { last: MessageDto | null; unread: number };
+export type ChatListDto = { threads: ThreadDto[]; unread: number };
+export type ThreadViewDto = { thread: ThreadHead; messages: MessageDto[] };
+
+export type FamilyMemberDto = PersonDto & { role: "owner" | "member"; status: "invited" | "active" };
+export type FamilyLogDto = { id: string; who: string; kind: "deposit" | "withdraw" | "join" | "leave" | "remove"; amount: number; at: number };
+export type FamilyDto = { id: string; name: string; ownerId: string; pool: number; members: FamilyMemberDto[]; log: FamilyLogDto[]; me: "owner" | "member" };
+export type FamilyInviteDto = { familyId: string; name: string; from: PersonLite; members: number };
+export type FamilyState = { family: FamilyDto | null; invites: FamilyInviteDto[] };

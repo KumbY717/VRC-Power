@@ -1,11 +1,11 @@
 "use client";
 
-import { CalendarDays, Home, MapPinned, QrCode } from "lucide-react";
+import { Compass, Home, QrCode, Users } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
 import { profilePhoto, useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 
-export type Tab = "home" | "events" | "places" | "account";
+export type Tab = "home" | "explore" | "people" | "account";
 
 function TabButton({
   active,
@@ -34,7 +34,7 @@ function TabButton({
 }
 
 /**
- * A raised Scan button in the middle with tabs either side. Customers get Home, Events, Scan, Places, Account (`more`);
+ * A raised Scan button in the middle with tabs either side. Customers get Home, Explore (events and places), Scan, People, Account (`more`);
  * Agents keep two tabs, and their left tab can be renamed ("Shift").
  */
 export default function BottomBar({
@@ -44,14 +44,17 @@ export default function BottomBar({
   homeLabel = "Home",
   HomeIcon = Home,
   more = false,
+  peopleBadge = 0,
 }: {
   tab: Tab;
   onTab: (t: Tab) => void;
   onScan: () => void;
   homeLabel?: string;
   HomeIcon?: React.ComponentType<{ size?: number }>;
-  /** also show the Events and Places tabs */
+  /** also show the Explore and People tabs */
   more?: boolean;
+  /** unread messages, friend requests and family invites */
+  peopleBadge?: number;
 }) {
   const { profile } = useAccount();
   return (
@@ -65,8 +68,8 @@ export default function BottomBar({
           <HomeIcon size={22} />
         </TabButton>
         {more && (
-          <TabButton active={tab === "events"} label="Events" onClick={() => onTab("events")}>
-            <CalendarDays size={22} />
+          <TabButton active={tab === "explore"} label="Explore" onClick={() => onTab("explore")}>
+            <Compass size={22} />
           </TabButton>
         )}
         {more && <span className="w-[4.5rem] shrink-0" aria-hidden="true" />}
@@ -78,8 +81,15 @@ export default function BottomBar({
           <QrCode size={28} strokeWidth={2.2} />
         </button>
         {more && (
-          <TabButton active={tab === "places"} label="Places" onClick={() => onTab("places")}>
-            <MapPinned size={22} />
+          <TabButton active={tab === "people"} label="People" onClick={() => onTab("people")}>
+            <span className="relative">
+              <Users size={22} />
+              {peopleBadge > 0 && (
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full border-2 border-surface bg-bad px-0.5 text-[10px] font-bold leading-none text-ink" aria-label={`${peopleBadge} new`}>
+                  {peopleBadge > 9 ? "9+" : peopleBadge}
+                </span>
+              )}
+            </span>
           </TabButton>
         )}
         <TabButton active={tab === "account"} label="Account" onClick={() => onTab("account")}>

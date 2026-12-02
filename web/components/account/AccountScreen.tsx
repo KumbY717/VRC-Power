@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, ChevronRight, CircleHelp, Clock, CreditCard, LogOut, QrCode, Settings, User, Wallet } from "lucide-react";
+import { Banknote, ChevronRight, CircleHelp, Clock, CreditCard, LogOut, QrCode, Settings, User, Users, Wallet } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
 import { PaneContext } from "@/components/shared/SubPage";
 import { profilePhoto, useAccount } from "@/lib/account";
@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { RULES, money } from "@/lib/mock";
 import { useApp } from "@/lib/store";
+import { usePeople } from "@/lib/people";
 import { useMedia } from "@/lib/useMedia";
 import HelpPage from "./HelpPage";
 import HistoryPage from "./HistoryPage";
@@ -19,7 +20,7 @@ import SettingsPage from "./SettingsPage";
 
 type PageId = "overview" | "profile" | "methods" | "history" | "settings" | "help";
 type Icon = React.ComponentType<{ size?: number; className?: string }>;
-type Item = { id: PageId | "qr"; icon: Icon; label: string; hint?: string; only?: "wide" | "narrow" };
+type Item = { id: PageId | "qr" | "friends"; icon: Icon; label: string; hint?: string; only?: "wide" | "narrow" };
 type Group = { title: string; items: Item[] };
 
 /** A row in the phone menu: opens the page over the whole screen. */
@@ -105,6 +106,7 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
   const { history } = useApp();
   const { profile, methods } = useAccount();
   const { signOut } = useAuth();
+  const people = usePeople();
   const wide = useMedia("(min-width: 768px)");
   const [page, setPage] = useState<PageId | null>(null);
   const [qr, setQr] = useState(false);
@@ -126,12 +128,18 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
       title: "Account",
       items: [
         { id: "profile", icon: User, label: "Profile", only: "wide" },
+        {
+          id: "friends",
+          icon: Users,
+          label: "Friends",
+          hint: people.waiting ? `${people.waiting} request${people.waiting === 1 ? "" : "s"} waiting` : people.state ? `${people.state.friends.length} friends · ${people.state.following.length} following` : "Your tag, friends and followers",
+        },
         { id: "settings", icon: Settings, label: "Settings", hint: "Appearance, contact, notifications, password" },
       ],
     },
     { title: "Support", items: [{ id: "help", icon: CircleHelp, label: "Help and support" }] },
   ];
-  const pick = (id: Item["id"]) => (id === "qr" ? setQr(true) : setPage(id));
+  const pick = (id: Item["id"]) => (id === "qr" ? setQr(true) : id === "friends" ? people.openFriends(people.waiting ? "requests" : "friends") : setPage(id));
 
   const detail = (
     <>

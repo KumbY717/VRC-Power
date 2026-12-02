@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Heart, MapPinned, Search } from "lucide-react";
 import PlaceCard from "./PlaceCard";
 import PlacePage from "./PlacePage";
+import { useExploreDetail } from "@/components/events/ExploreScreen";
+import { SlidingTabs } from "@/components/shared/Motion";
 import StoryRail from "@/components/social/StoryRail";
 import { useEvents } from "@/lib/events";
 import { distanceM } from "@/lib/geo";
@@ -44,6 +46,7 @@ export default function PlacesScreen({
   useEffect(() => {
     box.current?.scrollTo({ top: 0 });
   }, [selected]);
+  useExploreDetail("places", selected !== null);
 
   const present = useMemo(() => PLACE_CATEGORIES.filter((c) => places.some((p) => p.category === c.id)), [places]);
   const dist = (p: { lat: number; lng: number }) => (pos ? distanceM(pos, p) : null);
@@ -55,27 +58,25 @@ export default function PlacesScreen({
   const hasStation = (ids: string[]) => stations.some((s) => ids.includes(s.id));
   const place = selected ? byId(selected) : undefined;
 
-  const chip = (on: boolean) => cn("shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold", on ? "border-lime bg-lime text-ink" : "border-line hover:border-lime");
-
   return (
-    <div ref={box} className="absolute inset-0 overflow-y-auto px-4 pb-36 pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div ref={box} data-explore-scroll="places" className="absolute inset-0 overflow-y-auto px-4 pb-36 pt-[var(--explore-top,0.75rem)]">
       {place ? (
-        <PlacePage
-          key={place.id}
-          place={place}
-          stations={stations}
-          onBack={() => setSelected(null)}
-          onDirections={() => onDirections(place.id)}
-          onShowMap={() => onShowMap(place.id)}
-          onPickStation={onPickStation}
-          onToast={onToast}
-        />
+        <div key="page" className="page-in">
+          <PlacePage
+            key={place.id}
+            place={place}
+            stations={stations}
+            onBack={() => setSelected(null)}
+            onDirections={() => onDirections(place.id)}
+            onShowMap={() => onShowMap(place.id)}
+            onPickStation={onPickStation}
+            onToast={onToast}
+          />
+        </div>
       ) : (
-        <div className="mx-auto max-w-5xl space-y-5">
-          <div>
-            <h1 className="font-heading text-3xl font-bold">Places</h1>
-            <p className="text-sm text-muted">Fun spots to visit. Rate them, share your memories, and see where power banks are waiting.</p>
-          </div>
+        <div key="list" className="list-in mx-auto max-w-6xl space-y-5">
+          <h1 className="sr-only">Places</h1>
+          <p className="text-sm text-muted">Fun spots to visit. Rate them, share your memories, and see where power banks are waiting.</p>
 
           <StoryRail kind="place" now={now} onOpen={(g) => setSelected(g.id)} />
 
@@ -85,31 +86,42 @@ export default function PlacesScreen({
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places" className="h-12 w-full rounded-full border-2 border-line bg-surface pl-11 pr-4 text-base outline-none focus:border-lime" />
           </label>
 
-          <div className="-mx-4 overflow-x-auto px-4" role="group" aria-label="Filter places">
-            <div className="flex gap-2">
-              <button onClick={() => setCat("all")} aria-pressed={cat === "all"} className={chip(cat === "all")}>All</button>
-              <button onClick={() => setCat("saved")} aria-pressed={cat === "saved"} className={cn(chip(cat === "saved"), "inline-flex items-center gap-1.5")}><Heart size={14} fill={cat === "saved" ? "currentColor" : "none"} /> Saved</button>
-              {present.map((c) => (
-                <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={chip(cat === c.id)}>{c.plural}</button>
-              ))}
-            </div>
+          <div className="-mx-4 overflow-x-auto px-4">
+            <SlidingTabs
+              label="Filter places"
+              value={cat}
+              onChange={setCat}
+              items={[
+                { id: "all", label: "All" },
+                { id: "saved", label: "Saved", icon: <Heart size={14} fill={cat === "saved" ? "currentColor" : "none"} /> },
+                ...present.map((c) => ({ id: c.id as PlaceCategory, label: c.plural })),
+              ]}
+            />
           </div>
 
-          <div className="flex items-center gap-2 text-sm" role="group" aria-label="Sort places">
+          <div className="flex items-center gap-2 text-sm">
             <span className="font-semibold text-muted">Sort by</span>
-            <button onClick={() => setSort("top")} aria-pressed={sort === "top"} className={cn("rounded-full px-3 py-1 font-bold", sort === "top" ? "bg-raised text-fg" : "text-muted")}>Top picks</button>
-            <button onClick={() => setSort("near")} disabled={!pos} aria-pressed={sort === "near"} title={pos ? undefined : "Turn on your location on the map to sort by distance"} className={cn("rounded-full px-3 py-1 font-bold disabled:opacity-40", sort === "near" ? "bg-raised text-fg" : "text-muted")}>Nearest</button>
+            <SlidingTabs
+              variant="ghost"
+              label="Sort places"
+              value={sort}
+              onChange={setSort}
+              items={[
+                { id: "top", label: "Top picks" },
+                { id: "near", label: "Nearest", disabled: !pos, title: pos ? undefined : "Turn on your location on the map to sort by distance" },
+              ]}
+            />
           </div>
 
           {shown.length === 0 ? (
-            <div className="rounded-3xl border-2 border-dashed border-line p-10 text-center text-sm text-muted">
+            <div className="rise rounded-3xl border-2 border-dashed border-line p-10 text-center text-sm text-muted">
               <MapPinned size={32} className="mx-auto mb-3 text-lime" />
               {!loaded ? "Loading places…" : places.length === 0 ? "No places yet. Check back soon." : cat === "saved" ? "Tap the heart on a place to keep it here." : "Nothing matches. Try another search or filter."}
             </div>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {shown.map((p) => (
-                <li key={p.id}>
+              {shown.map((p, i) => (
+                <li key={p.id} className="rise" style={{ ["--i" as string]: Math.min(i, 8) }}>
                   <PlaceCard
                     place={p}
                     distanceM={dist(p)}

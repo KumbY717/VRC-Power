@@ -22,6 +22,8 @@ export type SimpleResult = { ok: true } | { ok: false; reason: string };
 
 type Ctx = {
   balance: number;
+  /** the part of the balance bought with real money (only this can be sent to friends or put in a family pool) */
+  cash: number;
   accountCode: string;
   stations: Station[];
   rental: Rental | null;
@@ -158,6 +160,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!data) return null;
     return {
       balance: data.balance,
+      cash: data.cash,
       accountCode: data.accountCode,
       stations,
       rental: data.rental,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera } from "lucide-react";
+import { Camera, Users } from "lucide-react";
 import StoryViewer from "./StoryViewer";
 import { PlaceCategoryIcon } from "@/components/places/PlaceCover";
 import { CategoryIcon } from "@/components/events/EventPoster";
@@ -50,10 +50,11 @@ export default function StoryRail({ kind, now, onOpen }: { kind?: "place" | "eve
           {groups.map((x, i) => (
             <li key={`${x.kind}:${x.id}`} className="w-[4.5rem] shrink-0">
               <button onClick={() => setOpen(i)} className="group flex w-full flex-col items-center gap-1.5" aria-label={`Watch memories from ${x.title}, ${x.count}`}>
-                <span className="rounded-full bg-gradient-to-tr from-lime via-sun to-[#ff5c8a] p-[3px]">
+                <span className="relative rounded-full bg-gradient-to-tr from-lime via-sun to-[#ff5c8a] p-[3px]">
                   <span className="grid h-[3.75rem] w-[3.75rem] place-items-center rounded-full border-[3px] border-bg text-white" style={{ backgroundImage: x.kind === "place" ? placeGradient(x.category) : posterGradient(x.category as EventCategory) }}>
                     {x.kind === "place" ? <PlaceCategoryIcon category={x.category as PlaceCategory} size={22} /> : <CategoryIcon category={x.category as EventCategory} size={22} />}
                   </span>
+                  {x.fromFollowed && <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-bg bg-lime text-ink" title="From people you follow"><Users size={12} /></span>}
                 </span>
                 <span className="line-clamp-2 w-full text-center text-[11px] font-semibold leading-tight">{x.title}</span>
               </button>

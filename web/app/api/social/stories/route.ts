@@ -7,5 +7,5 @@ import { storyGroups } from "@/lib/server/social";
 export const GET = route(async (req) => {
   const s = await requireSession(req);
   await enforce(`stories:${s.user.id}`, 60, 60_000);
-  return json({ groups: await storyGroups() });
+  return json({ groups: await storyGroups(s.user.id) });
 });

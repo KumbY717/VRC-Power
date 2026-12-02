@@ -2,6 +2,7 @@
 
 import { Heart, MapPin, Star, Zap } from "lucide-react";
 import PlaceCover, { PlaceCategoryIcon } from "./PlaceCover";
+import { FriendsLine } from "@/components/people/Person";
 import type { PlaceDto } from "@/lib/appTypes";
 import { formatDistance } from "@/lib/geo";
 import { placeCategoryLabel, ratingText } from "@/lib/placeInfo";
@@ -42,6 +43,7 @@ export default function PlaceCard({
             {distanceM !== null && <span className="inline-flex items-center gap-1"><MapPin size={13} /> {formatDistance(distanceM)}</span>}
             {place.memories > 0 && <span>{place.memories} memor{place.memories === 1 ? "y" : "ies"}</span>}
           </span>
+          <FriendsLine friends={place.friends} verb="saved this" compact />
         </span>
       </button>
       <button

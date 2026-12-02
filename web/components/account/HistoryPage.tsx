@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clock, Plus, ShoppingBag, X } from "lucide-react";
+import { Clock, Gift, Plus, ShoppingBag, Users, X } from "lucide-react";
 import Mascot from "@/components/shared/Mascot";
 import SubPage from "@/components/shared/SubPage";
 import { cn } from "@/lib/cn";
@@ -21,12 +21,16 @@ const KIND_LABEL: Record<TxnKind, string> = {
   topup: "Top-up",
   purchase: "Purchase",
   overdue: "Overdue purchase",
+  gift: "Credits from a friend",
+  family: "Family credits",
 };
 
 function Icon({ kind }: { kind: TxnKind }) {
   const cls = "grid h-11 w-11 shrink-0 place-items-center rounded-2xl";
   if (kind === "topup") return <span className={cn(cls, "bg-lime text-ink")}><Plus size={20} strokeWidth={3} /></span>;
   if (kind === "purchase") return <span className={cn(cls, "bg-raised")}><ShoppingBag size={20} /></span>;
+  if (kind === "gift") return <span className={cn(cls, "bg-lime text-ink")}><Gift size={20} /></span>;
+  if (kind === "family") return <span className={cn(cls, "bg-raised")}><Users size={20} /></span>;
   if (kind === "overdue") return <span className={cn(cls, "bg-bad text-ink")}><Clock size={20} /></span>;
   return <span className={cn(cls, "bg-raised")}><Clock size={20} /></span>;
 }

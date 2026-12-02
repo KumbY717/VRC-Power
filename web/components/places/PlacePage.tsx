@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Clock, ExternalLink, Heart, MapPin, Navigation, Phone, Share2, Star, Ticket, Zap } from "lucide-react";
 import PlaceCover, { PlaceCategoryIcon } from "./PlaceCover";
+import { FriendsLine } from "@/components/people/Person";
 import Memories from "@/components/social/Memories";
 import Reviews from "@/components/social/Reviews";
 import type { PlaceDto } from "@/lib/appTypes";
@@ -78,6 +79,7 @@ export default function PlacePage({
         <h1 className="font-heading text-3xl font-bold leading-tight">{place.name}</h1>
         {place.summary && <p className="mt-1 text-base font-semibold text-muted">{place.summary}</p>}
         <p className="mt-2 flex items-center gap-1.5 text-sm font-bold"><Star size={16} className="text-sun" fill="currentColor" /> {ratingText(place.rating)}<span className="font-semibold text-muted">{place.rating.count > 0 ? `(${place.rating.count} rating${place.rating.count === 1 ? "" : "s"})` : "(no ratings yet)"}</span></p>
+        {place.friends.length > 0 && <div className="mt-2"><FriendsLine friends={place.friends} verb="saved this" /></div>}
       </div>
 
       <ul className="space-y-2.5 text-sm">

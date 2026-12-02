@@ -28,6 +28,7 @@ model User {
   updatedAt          DateTime  @updatedAt
   lastLoginAt        DateTime?
   code               String?   @unique // short public ID printed in the QR code, e.g. USER-482193
+  tag                String?   @unique // friend tag people add you with, e.g. tendai.4821 (made the first time it is needed)
   sessions           Session[]
   wallet             Wallet?
   ledger             LedgerEntry[]
@@ -351,11 +352,14 @@ model Event {
   stationIds  String   @default("") // comma-separated ids of the stations at the event
   status      String   @default("published") // "published" | "hidden"
   posterVer   Int      @default(0) // above 0 = a poster was uploaded (stored in EventPoster)
+  ownerId     String? // set = a personal event made by a customer (calendar only, never on the map or in public lists)
+  visibility  String   @default("public") // "public" (admin events) | "private" (only the owner) | "friends" (owner and their friends)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   poster      EventPoster?
 
   @@index([status, endsAt])
+  @@index([ownerId, startsAt])
 }
 
 model EventPoster {
@@ -369,11 +373,12 @@ model EventPoster {
 model Notification {
   id        String   @id @default(cuid())
   userId    String?
-  kind      String   @default("info") // "event" | "place" | "reminder" | "info"
+  kind      String   @default("info") // "event" | "place" | "reminder" | "friend" | "follow" | "info"
   title     String
   body      String   @default("")
   eventId   String?
   placeId   String?
+  personId  String? // the person it is about (a friend request, a new follower)
   createdAt DateTime @default(now())
 
   @@index([createdAt])
@@ -502,4 +507,90 @@ model PostReport {
   createdAt DateTime @default(now())
 
   @@id([userId, postId])
+}
+
+/* ------------------------------------------------------------------ people: follows and friends
+   Following is one-way and instant (you see their memories first). Friends is two-way: a request that the other person
+   accepts. Accepted friends also follow each other. Friends can see each other's "friends" calendar events and who is going. */
+
+model Follow {
+  followerId String
+  followeeId String
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
+}
+
+model Friend {
+  requesterId String
+  addresseeId String
+  status      String    @default("pending") // "pending" | "accepted"
+  createdAt   DateTime  @default(now())
+  respondedAt DateTime?
+
+  @@id([requesterId, addresseeId])
+  @@index([addresseeId, status])
+}
+
+/* ------------------------------------------------------------------ chat, families
+   Messages go between friends (toUserId) or inside a family (familyId). Photos are kept as bytes, like memory photos.
+   A credits message is also two ledger rows (sender out, friend in) written in the same database transaction.
+   A family is a small group (max 8). Members count as friends of each other automatically and share a credit pool. */
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  toUserId    String? // a direct message
+  familyId    String? // a message in the family chat
+  kind        String // "text" | "photo" | "moment" | "credits" | "event" | "place" | "station"
+  text        String   @default("")
+  refId       String? // event, place, station or memory (post) id
+  amountCents Int?
+  photo       Bytes?
+  createdAt   DateTime @default(now())
+
+  @@index([toUserId, senderId, createdAt])
+  @@index([senderId, createdAt])
+  @@index([familyId, createdAt])
+}
+
+// When someone last opened a chat. peer is "u:<userId>" or "f:<familyId>".
+model ChatRead {
+  userId String
+  peer   String
+  seenAt DateTime @default(now())
+
+  @@id([userId, peer])
+}
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String
+  poolCents Int      @default(0) // cash credits the members put in together; any member can use them
+  createdAt DateTime @default(now())
+}
+
+model FamilyMember {
+  familyId  String
+  userId    String
+  role      String   @default("member") // "owner" | "member"
+  status    String   @default("invited") // "invited" | "active"
+  invitedBy String?
+  createdAt DateTime @default(now())
+
+  @@id([familyId, userId])
+  @@index([userId, status])
+}
+
+model FamilyLog {
+  id          String   @id @default(cuid())
+  familyId    String
+  userId      String
+  kind        String // "deposit" | "withdraw" | "join" | "leave" | "remove"
+  amountCents Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([familyId, createdAt])
 }

@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, List } from "lucide-react";
+import CalendarView, { CalState, calendarToday } from "./CalendarView";
 import EventCard from "./EventCard";
 import EventPage from "./EventPage";
+import { useExploreDetail } from "./ExploreScreen";
+import { SlideSwap, SlidingTabs } from "@/components/shared/Motion";
 import StoryRail from "@/components/social/StoryRail";
 import { phase } from "@/lib/eventInfo";
 import { useEvents } from "@/lib/events";
@@ -40,6 +43,8 @@ export default function EventsScreen({
   const { pos } = useLocation();
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "calendar">("list");
+  const [cal, setCal] = useState<CalState | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,6 +54,10 @@ export default function EventsScreen({
   useEffect(() => {
     box.current?.scrollTo({ top: 0 });
   }, [selected]);
+  useEffect(() => {
+    box.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [view]);
+  useExploreDetail("events", selected !== null);
 
   const shown = useMemo(() => {
     const week = now + 7 * 86_400_000;
@@ -56,66 +65,80 @@ export default function EventsScreen({
   }, [events, filter, now]);
 
   const event = selected ? byId(selected) : undefined;
+  const calState = cal ?? calendarToday(now);
   const dist = (e: { lat: number; lng: number }) => (pos ? distanceM(pos, e) : null);
 
-  return (
-    <div ref={box} className="absolute inset-0 overflow-y-auto px-4 pb-36 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      {event ? (
-        <EventPage
-          key={event.id}
-          event={event}
-          stations={stations}
-          onBack={() => setSelected(null)}
-          onDirections={() => onDirections(event.id)}
-          onShowMap={() => onShowMap(event.id)}
-          onPickStation={onPickStation}
-          onToast={onToast}
-        />
+  const listView = (
+    <div className="space-y-5">
+      <StoryRail kind="event" now={now} onOpen={(g) => setSelected(g.id)} />
+
+      <div className="-mx-4 overflow-x-auto px-4">
+        <SlidingTabs label="Filter events" items={FILTERS} value={filter} onChange={setFilter} />
+      </div>
+
+      {shown.length === 0 ? (
+        <div className="rise rounded-3xl border-2 border-dashed border-line p-10 text-center text-sm text-muted">
+          <CalendarDays size={32} className="mx-auto mb-3 text-lime" />
+          {filter === "all" ? "No events coming up right now. Check back soon." : filter === "going" ? "You haven't joined any events yet. Tap \"I'm going\" on one you like." : "Nothing here. Try another filter."}
+        </div>
       ) : (
-        <div className="mx-auto max-w-5xl space-y-5">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((e, i) => (
+            <li key={e.id} className="rise" style={{ ["--i" as string]: Math.min(i, 8) }}><EventCard event={e} now={now} distanceM={dist(e)} onClick={() => setSelected(e.id)} /></li>
+          ))}
+        </ul>
+      )}
+
+      {filter === "all" && past.length > 0 && (
+        <section aria-labelledby="past-h" className="space-y-3 pt-2">
           <div>
-            <h1 className="font-heading text-3xl font-bold">Events</h1>
-            <p className="text-sm text-muted">What&apos;s on around you. Tap one to join, set a reminder, rate it and share memories.</p>
+            <h2 id="past-h" className="font-heading text-xl font-bold">Happened recently</h2>
+            <p className="text-sm text-muted">Were you there? Rate it and share your memories.</p>
           </div>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {past.map((e, i) => (
+              <li key={e.id} className="rise" style={{ ["--i" as string]: Math.min(i, 8) }}><EventCard event={e} now={now} distanceM={dist(e)} onClick={() => setSelected(e.id)} /></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
 
-          <StoryRail kind="event" now={now} onOpen={(g) => setSelected(g.id)} />
+  return (
+    <div ref={box} data-explore-scroll="events" className="absolute inset-0 overflow-y-auto px-4 pb-36 pt-[var(--explore-top,0.75rem)]">
+      {event ? (
+        <div key="page" className="page-in">
+          <EventPage
+            key={event.id}
+            event={event}
+            stations={stations}
+            onBack={() => setSelected(null)}
+            onDirections={() => onDirections(event.id)}
+            onShowMap={() => onShowMap(event.id)}
+            onPickStation={onPickStation}
+            onToast={onToast}
+          />
+        </div>
+      ) : (
+        <div key="list" className="list-in mx-auto max-w-6xl space-y-5">
+          <h1 className="sr-only">Events</h1>
+          <p key={view} className="rise text-sm text-muted">{view === "list" ? "Tap an event to join, set a reminder, rate it and share memories." : "Everything on one calendar, with your own plans and your friends'."}</p>
 
-          <div className="-mx-4 overflow-x-auto px-4" role="group" aria-label="Filter events">
-            <div className="flex gap-2">
-              {FILTERS.map((f) => (
-                <button key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={cn("shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold", filter === f.id ? "border-lime bg-lime text-ink" : "border-line hover:border-lime")}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <SlidingTabs
+            variant="pill"
+            label="How to show events"
+            value={view}
+            onChange={setView}
+            items={[
+              { id: "list", label: "List", icon: <List size={15} /> },
+              { id: "calendar", label: "Calendar", icon: <CalendarDays size={15} /> },
+            ]}
+          />
 
-          {shown.length === 0 ? (
-            <div className="rounded-3xl border-2 border-dashed border-line p-10 text-center text-sm text-muted">
-              <CalendarDays size={32} className="mx-auto mb-3 text-lime" />
-              {filter === "all" ? "No events coming up right now. Check back soon." : filter === "going" ? "You haven't joined any events yet. Tap \"I'm going\" on one you like." : "Nothing here. Try another filter."}
-            </div>
-          ) : (
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {shown.map((e) => (
-                <li key={e.id}><EventCard event={e} now={now} distanceM={dist(e)} onClick={() => setSelected(e.id)} /></li>
-              ))}
-            </ul>
-          )}
-
-          {filter === "all" && past.length > 0 && (
-            <section aria-labelledby="past-h" className="space-y-3 pt-2">
-              <div>
-                <h2 id="past-h" className="font-heading text-xl font-bold">Happened recently</h2>
-                <p className="text-sm text-muted">Were you there? Rate it and share your memories.</p>
-              </div>
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {past.map((e) => (
-                  <li key={e.id}><EventCard event={e} now={now} distanceM={dist(e)} onClick={() => setSelected(e.id)} /></li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <SlideSwap index={view === "list" ? 0 : 1}>
+            {[listView, <CalendarView key="cal" state={calState} onState={setCal} onOpen={(id) => setSelected(id)} onToast={onToast} />]}
+          </SlideSwap>
         </div>
       )}
     </div>

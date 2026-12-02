@@ -200,6 +200,11 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
             options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]}
           />
         </div>
+        {a.style !== "glass" && (
+          <Row label="Show borders" hint="Thin outlines around cards and buttons. Off keeps things clean.">
+            <Toggle checked={a.borders || a.contrast} onChange={(v) => a.set({ borders: v })} label="Show borders" />
+          </Row>
+        )}
         <Row label="High contrast" hint="Stronger borders and brighter text">
           <Toggle checked={a.contrast} onChange={(v) => a.set({ contrast: v })} label="High contrast" />
         </Row>

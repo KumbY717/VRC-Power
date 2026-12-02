@@ -12,7 +12,7 @@ const HARARE: [number, number] = [31.0522, -17.8292];
  * Pick a spot by moving the map under a fixed pin. Works the same with a finger or a mouse, and the pin never
  * hides what is under it. `lat`/`lng` are null until a spot has been chosen.
  */
-export default function LocationPicker({ lat, lng, onMove }: { lat: number | null; lng: number | null; onMove: (lat: number, lng: number) => void }) {
+export default function LocationPicker({ lat, lng, onMove, failedText }: { lat: number | null; lng: number | null; onMove: (lat: number, lng: number) => void; /** what to say when the map can't load */ failedText?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const quiet = useRef(false); // true while we move the map ourselves, so that doesn't count as the admin choosing
@@ -87,7 +87,7 @@ export default function LocationPicker({ lat, lng, onMove }: { lat: number | nul
   }, [lat, lng, ready]);
 
   if (failed) {
-    return <p className="rounded-2xl border border-line bg-raised p-4 text-sm text-muted">The map couldn&apos;t load. Type the latitude and longitude below instead.</p>;
+    return <p className="rounded-2xl border border-line bg-raised p-4 text-sm text-muted">{failedText ?? "The map couldn't load. Type the latitude and longitude below instead."}</p>;
   }
 
   return (

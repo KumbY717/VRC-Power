@@ -8,7 +8,7 @@ import { ApiError } from "./http";
 //  - promo credits are spent before cash credits
 
 export type Tx = Prisma.TransactionClient;
-export type LedgerKind = "topup" | "rental" | "purchase" | "overdue" | "refund" | "adjust";
+export type LedgerKind = "topup" | "rental" | "purchase" | "overdue" | "refund" | "adjust" | "gift" | "family";
 export type WalletRow = { cashCents: number; promoCents: number };
 type Meta = { kind: LedgerKind; title: string; note?: string; refId?: string | null };
 
@@ -70,4 +70,15 @@ export async function debit(tx: Tx, userId: string, cents: number, m: Meta, opts
   const promo = Math.min(w.promoCents, take);
   await post(tx, userId, -(take - promo), -promo, m);
   return take;
+}
+
+/**
+ * Takes `cents` from the cash credits only (never promo). Used to send credits to a friend or put them in a family pool:
+ * promo credit is goodwill from VRC and can't be passed on.
+ */
+export async function spendCash(tx: Tx, userId: string, cents: number, m: Meta): Promise<void> {
+  if (!Number.isInteger(cents) || cents <= 0) throw new Error("spendCash needs a positive whole number of cents");
+  const w = await lockWallet(tx, userId);
+  if (w.cashCents < cents) throw new ApiError(400, "low_balance", "You can only send cash credits you have bought. Promo credits can't be passed on.");
+  await post(tx, userId, -cents, 0, m);
 }

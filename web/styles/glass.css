@@ -44,7 +44,7 @@ html[data-style="glass"]:not([data-theme="light"]) {
   --glass-blur: 18px;
   --glass-glow: rgba(190, 225, 255, 0.26);
   --glass-streak: rgba(255, 255, 255, 0.07);
-  --glass-ping: 220, 238, 255;
+  
 
   --map-bg: #0b1324;
   --map-block: #15203a;
@@ -93,7 +93,7 @@ html[data-style="glass"][data-theme="light"] {
   --glass-blur: 18px;
   --glass-glow: rgba(255, 255, 255, 0.85);
   --glass-streak: rgba(255, 255, 255, 0.6);
-  --glass-ping: 70, 150, 235;
+  
 
   --map-bg: #e9eff6;
   --map-block: #dbe5f0;
@@ -195,29 +195,11 @@ html[data-style="glass"] ::selection {
 /* ==========================================================================
    Glass effects (opt-in, "Nerd corner" in Settings). Off unless <html data-glass-fx="on"> / data-glass-refract="on".
    - Reflections: a faint glow under the pointer and a soft light streak that slides across the card with it.
-   - Click ripple: a thin ring that spreads from the click point (animated from lib/glass.ts, ~0.5 s).
    - Refraction: Chrome/Edge only, bends what is behind the card's edges a little, like thick glass.
    All of it is plain background layers on the one card under the pointer, so nothing else repaints.
    ========================================================================== */
-@property --rr {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --ra {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
 html[data-style="glass"][data-glass-fx="on"] :is(.shadow-card.bg-surface, .map-glass.bg-surface) {
   background-image:
-    radial-gradient(
-      circle at var(--cx, 50%) var(--cy, 50%),
-      rgba(var(--glass-ping), calc(var(--ra) * 0.16)) 0,
-      rgba(var(--glass-ping), calc(var(--ra) * 0.16)) calc(var(--rr) - 14px),
-      rgba(var(--glass-ping), var(--ra)) var(--rr),
-      rgba(var(--glass-ping), 0) calc(var(--rr) + 3px)
-    ),
     radial-gradient(170px circle at var(--mx, -400px) var(--my, -400px), var(--glass-glow), transparent 70%),
     linear-gradient(
       112deg,
