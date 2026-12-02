@@ -1,11 +1,11 @@
 "use client";
 
-import { Home, QrCode } from "lucide-react";
+import { CalendarDays, Home, MapPinned, QrCode } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
 import { profilePhoto, useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 
-export type Tab = "home" | "account";
+export type Tab = "home" | "events" | "places" | "account";
 
 function TabButton({
   active,
@@ -23,7 +23,7 @@ function TabButton({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex w-20 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors",
+        "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors",
         active ? "text-lime" : "text-muted hover:text-fg"
       )}
     >
@@ -33,31 +33,43 @@ function TabButton({
   );
 }
 
-/** Exactly two tabs and a raised Scan button in the middle. The left tab can be renamed (Agents use "Shift"). */
+/**
+ * A raised Scan button in the middle with tabs either side. Customers get Home, Events, Scan, Places, Account (`more`);
+ * Agents keep two tabs, and their left tab can be renamed ("Shift").
+ */
 export default function BottomBar({
   tab,
   onTab,
   onScan,
   homeLabel = "Home",
   HomeIcon = Home,
+  more = false,
 }: {
   tab: Tab;
   onTab: (t: Tab) => void;
   onScan: () => void;
   homeLabel?: string;
   HomeIcon?: React.ComponentType<{ size?: number }>;
+  /** also show the Events and Places tabs */
+  more?: boolean;
 }) {
   const { profile } = useAccount();
   return (
     <nav
-      className="fixed left-1/2 z-50 w-[min(22rem,calc(100%-2rem))] -translate-x-1/2"
+      className={cn("fixed left-1/2 z-50 -translate-x-1/2", more ? "w-[min(26rem,calc(100%-1rem))]" : "w-[min(22rem,calc(100%-2rem))]")}
       style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       aria-label="Main"
     >
-      <div className="relative flex h-16 items-center justify-between rounded-full border border-line bg-surface px-4 shadow-card">
+      <div className={cn("relative flex h-16 items-center rounded-full border border-line bg-surface shadow-card", more ? "gap-0.5 px-2" : "justify-between px-4")}>
         <TabButton active={tab === "home"} label={homeLabel} onClick={() => onTab("home")}>
           <HomeIcon size={22} />
         </TabButton>
+        {more && (
+          <TabButton active={tab === "events"} label="Events" onClick={() => onTab("events")}>
+            <CalendarDays size={22} />
+          </TabButton>
+        )}
+        {more && <span className="w-[4.5rem] shrink-0" aria-hidden="true" />}
         <button
           onClick={onScan}
           aria-label="Scan QR code"
@@ -65,6 +77,11 @@ export default function BottomBar({
         >
           <QrCode size={28} strokeWidth={2.2} />
         </button>
+        {more && (
+          <TabButton active={tab === "places"} label="Places" onClick={() => onTab("places")}>
+            <MapPinned size={22} />
+          </TabButton>
+        )}
         <TabButton active={tab === "account"} label="Account" onClick={() => onTab("account")}>
           {/* the person's own picture (uploaded, Google or cartoon); a lime ring shows when this tab is open */}
           <span className={cn("grid place-items-center rounded-full p-[2px]", tab === "account" ? "ring-2 ring-lime" : "ring-1 ring-line")}>

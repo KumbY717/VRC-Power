@@ -231,6 +231,10 @@ export type AdminStateDto = {
   sessions: AdminSessionDto[];
   stations: AdminStationDto[];
   commands: AdminCommandDto[];
+  events: AdminEventDto[];
+  places: AdminPlaceDto[];
+  posts: AdminPostDto[];
+  reviews: AdminReviewDto[];
 };
 
 /* ------------------------------------------------------------------ payments (Paynow) */
@@ -267,3 +271,95 @@ export type AdminPaymentDto = {
   error: string | null;
   at: number;
 };
+
+/* ------------------------------------------------------------------ events and notifications */
+
+export type EventCategory = "music" | "expo" | "sport" | "festival" | "food" | "community" | "other";
+
+export type EventDto = {
+  id: string;
+  title: string;
+  category: EventCategory;
+  venue: string;
+  address: string;
+  lat: number;
+  lng: number;
+  startsAt: number;
+  endsAt: number;
+  summary: string;
+  description: string;
+  price: string;
+  sponsor: string;
+  /** a paid-for advert: always shown with a "Promoted" label */
+  promoted: boolean;
+  link: string;
+  stationIds: string[];
+  /** 0 = no poster uploaded (a coloured placeholder is drawn instead) */
+  posterVer: number;
+  /** how many people said they are going, and whether this person did */
+  going: number;
+  goingMe: boolean;
+  /** the reminder this person asked for, if any */
+  remind: RemindKey | null;
+  rating: RatingSummary;
+};
+
+export type RemindKey = "1h" | "3h" | "1d";
+export type RatingSummary = { avg: number; count: number };
+
+export type AdminEventDto = Omit<EventDto, "goingMe" | "remind"> & { status: "published" | "hidden"; createdAt: number };
+
+export type NotificationDto = {
+  id: string;
+  kind: "event" | "place" | "reminder" | "info";
+  title: string;
+  body: string;
+  eventId: string | null;
+  placeId: string | null;
+  at: number;
+  unread: boolean;
+};
+
+/* ------------------------------------------------------------------ places and community */
+
+export type PlaceCategory = "resort" | "park" | "food" | "family" | "nature" | "landmark" | "nightlife" | "shopping" | "other";
+export type TargetKind = "place" | "event";
+
+export type PlaceDto = {
+  id: string;
+  name: string;
+  category: PlaceCategory;
+  summary: string;
+  description: string;
+  address: string;
+  lat: number;
+  lng: number;
+  hours: string;
+  price: string;
+  phone: string;
+  link: string;
+  stationIds: string[];
+  featured: boolean;
+  /** 0 = no cover picture uploaded (a coloured placeholder is drawn instead) */
+  coverVer: number;
+  rating: RatingSummary;
+  /** how many memories people have posted */
+  memories: number;
+  saved: boolean;
+};
+
+export type AdminPlaceDto = Omit<PlaceDto, "saved"> & { status: "published" | "hidden"; createdAt: number };
+
+export type SocialReviewDto = { id: string; author: string; tone: number; rating: number; comment: string; at: number; mine: boolean };
+export type SocialPostDto = { id: string; author: string; tone: number; text: string; at: number; photos: number; likes: number; liked: boolean; mine: boolean };
+export type SocialDto = {
+  summary: RatingSummary & { dist: number[] };
+  mine: { rating: number; comment: string } | null;
+  reviews: SocialReviewDto[];
+  posts: SocialPostDto[];
+};
+/** A row in the stories strip: a place or event that has fresh memories. */
+export type StoryGroupDto = { kind: TargetKind; id: string; title: string; category: string; count: number; latestAt: number };
+
+export type AdminPostDto = { id: string; author: string; kind: TargetKind; target: string; text: string; photos: number; reports: number; status: "visible" | "hidden"; at: number };
+export type AdminReviewDto = { id: string; author: string; kind: TargetKind; target: string; rating: number; comment: string; at: number };

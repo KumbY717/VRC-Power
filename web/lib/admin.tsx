@@ -6,12 +6,51 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import Mascot from "@/components/shared/Mascot";
 import { callApi } from "./api";
-import type { AdminCustomerDto, AdminRulesDto, AdminStateDto } from "./appTypes";
+import type { AdminCustomerDto, AdminRulesDto, AdminStateDto, EventCategory, PlaceCategory } from "./appTypes";
 import { useAuth } from "./auth";
 
 export type Result = { ok: true } | { ok: false; reason: string };
 export type AdjustKind = "promo" | "refund" | "deduct";
 export type AdminRules = AdminRulesDto;
+export type PlaceForm = {
+  id?: string;
+  name: string;
+  category: PlaceCategory;
+  summary: string;
+  description: string;
+  address: string;
+  lat: number;
+  lng: number;
+  hours: string;
+  price: string;
+  phone: string;
+  link: string;
+  stationIds: string[];
+  featured: boolean;
+  status: "published" | "hidden";
+  notify: boolean;
+};
+export type EventForm = {
+  id?: string;
+  title: string;
+  category: EventCategory;
+  venue: string;
+  address: string;
+  lat: number;
+  lng: number;
+  startsAt: number;
+  endsAt: number;
+  summary: string;
+  description: string;
+  price: string;
+  sponsor: string;
+  promoted: boolean;
+  link: string;
+  stationIds: string[];
+  status: "published" | "hidden";
+  /** also send every customer a notification */
+  notify: boolean;
+};
 
 export const DEFAULT_RULES: AdminRules = {
   ratePerHour: 1,
@@ -40,6 +79,16 @@ type Ctx = AdminStateDto & {
   remoteUnlock: (stationId: string, slot: number, reason: string) => Promise<Result>;
   setStationStatus: (stationId: string, status: "online" | "offline", reason: string) => Promise<Result>;
   saveStation: (i: { id?: string; code?: string; name: string; venue: string; address: string; lat: number; lng: number; slotCount?: number }) => Promise<Result>;
+  saveEvent: (i: EventForm) => Promise<{ ok: true; id: string } | { ok: false; reason: string }>;
+  deleteEvent: (id: string) => Promise<Result>;
+  /** Sets an event's poster (a JPEG), or with null takes it away. */
+  setEventPoster: (id: string, jpeg: Blob | null) => Promise<Result>;
+  savePlace: (i: PlaceForm) => Promise<{ ok: true; id: string } | { ok: false; reason: string }>;
+  deletePlace: (id: string) => Promise<Result>;
+  /** Sets a place's cover picture (a JPEG), or with null takes it away. */
+  setPlaceCover: (id: string, jpeg: Blob | null) => Promise<Result>;
+  moderatePost: (id: string, action: "hide" | "show" | "delete") => Promise<Result>;
+  deleteReview: (id: string) => Promise<Result>;
   refresh: () => Promise<void>;
 };
 
@@ -126,6 +175,42 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       remoteUnlock: (stationId, slot, reason) => simple("/api/admin/station/unlock", { stationId, slot, reason }),
       setStationStatus: (stationId, status, reason) => simple("/api/admin/station/status", { stationId, status, reason }),
       saveStation: (i) => simple("/api/admin/station/save", i),
+      saveEvent: async (i) => {
+        const r = await act<{ eventId: string }>("/api/admin/event/save", i);
+        return r.ok ? { ok: true, id: r.eventId } : r;
+      },
+      deleteEvent: (id) => simple("/api/admin/event/delete", { id }),
+      setEventPoster: async (id, jpeg) => {
+        try {
+          const url = `/api/admin/event/poster?id=${encodeURIComponent(id)}`;
+          const res = await fetch(url, jpeg ? { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg } : { method: "DELETE" });
+          const body = (await res.json().catch(() => null)) as { state?: AdminStateDto; error?: { message?: string } } | null;
+          if (!res.ok || !body?.state) return { ok: false, reason: failed(res.status, body?.error?.message ?? "Couldn't save the poster. Please try again.") };
+          setData(body.state);
+          return { ok: true };
+        } catch {
+          return { ok: false, reason: "No connection. Check your internet and try again." };
+        }
+      },
+      savePlace: async (i) => {
+        const r = await act<{ placeId: string }>("/api/admin/place/save", i);
+        return r.ok ? { ok: true, id: r.placeId } : r;
+      },
+      deletePlace: (id) => simple("/api/admin/place/delete", { id }),
+      setPlaceCover: async (id, jpeg) => {
+        try {
+          const url = `/api/admin/place/cover?id=${encodeURIComponent(id)}`;
+          const res = await fetch(url, jpeg ? { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg } : { method: "DELETE" });
+          const body = (await res.json().catch(() => null)) as { state?: AdminStateDto; error?: { message?: string } } | null;
+          if (!res.ok || !body?.state) return { ok: false, reason: failed(res.status, body?.error?.message ?? "Couldn't save the picture. Please try again.") };
+          setData(body.state);
+          return { ok: true };
+        } catch {
+          return { ok: false, reason: "No connection. Check your internet and try again." };
+        }
+      },
+      moderatePost: (id, action) => simple("/api/admin/community/post", { id, action }),
+      deleteReview: (id) => simple("/api/admin/community/review/delete", { id }),
       refresh,
     };
   }, [data, act, failed, refresh]);

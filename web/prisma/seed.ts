@@ -66,6 +66,55 @@ async function seedAgent(userId: string) {
   console.log("  created  agent profile with $100.00 float");
 }
 
+/** A few made-up events around the demo stations, so the events panel and map posters have something to show. Dev only. */
+async function seedEvents() {
+  if ((await db.event.count()) > 0) {
+    console.log("  exists   events");
+    return;
+  }
+  const H = 3_600_000;
+  const at = (daysFromNow: number, hour: number) => {
+    const d = new Date(Date.now() + daysFromNow * 86_400_000);
+    d.setHours(hour, 0, 0, 0);
+    return d.getTime();
+  };
+  const list = [
+    { title: "Harare Tech Expo", category: "expo", venue: "Harare Intl Conference Centre", address: "Hall 2, Samora Machel Ave", lat: -17.8183, lng: 31.0448, start: Date.now() - 2 * H, end: Date.now() + 6 * H, summary: "Startups, demos and talks on the main stage", price: "Free entry", sponsor: "Demo Organiser", promoted: true, stationIds: "hicc" },
+    { title: "Jazz at the Towers", category: "music", venue: "Rainbow Towers Hotel", address: "Lobby bar and terrace", lat: -17.8186, lng: 31.0437, start: at(1, 19), end: at(1, 23), summary: "Live jazz and a sunset terrace", price: "$5 at the door", sponsor: "", promoted: false, stationIds: "rainbow" },
+    { title: "Sunday Market", category: "community", venue: "Sam Levy's Village", address: "Borrowdale", lat: -17.7582, lng: 31.0868, start: at(3, 9), end: at(3, 15), summary: "Local food, crafts and music", price: "Free", sponsor: "", promoted: false, stationIds: "sam-levy" },
+    { title: "Coffee and Beans Festival", category: "food", venue: "Kopje Plaza", address: "Kopje Plaza, Harare CBD", lat: -17.828, lng: 31.042, start: at(6, 10), end: at(7, 18), summary: "Two days of tastings and barista battles", price: "$3", sponsor: "Demo Roasters", promoted: false, stationIds: "kopje" },
+  ];
+  for (const e of list) {
+    const row = await db.event.create({
+      data: { title: e.title, category: e.category, venue: e.venue, address: e.address, lat: e.lat, lng: e.lng, startsAt: new Date(e.start), endsAt: new Date(e.end), summary: e.summary, price: e.price, sponsor: e.sponsor, promoted: e.promoted, stationIds: e.stationIds },
+    });
+    if (e.title !== "Sunday Market") await db.notification.create({ data: { kind: "event", eventId: row.id, title: `New: ${e.title}`, body: `${e.venue} · ${e.summary}` } });
+  }
+  console.log(`  created  ${list.length} demo events`);
+}
+
+/** Made-up places (with approximate positions) so the Places tab has something in it. Dev only: replace them in the admin dashboard. */
+async function seedPlaces(customerId: string) {
+  if ((await db.place.count()) > 0) {
+    console.log("  exists   places");
+    return;
+  }
+  const list = [
+    { name: "Harare Gardens", category: "park", summary: "Shady lawns in the middle of town", description: "A calm green space for picnics, jogging and sunset walks, a few minutes from the CBD.", address: "Between Herbert Chitepo Ave and Park Lane", lat: -17.8262, lng: 31.0428, hours: "Daily, 6am to 6pm", price: "Free entry", stationIds: "kopje", featured: true },
+    { name: "Rainbow Towers Pool Terrace", category: "resort", summary: "Pool, cocktails and a view over the city", description: "Day passes, brunch by the pool and live music on weekends.", address: "Samora Machel Ave", lat: -17.8188, lng: 31.0439, hours: "Daily, 8am to 10pm", price: "From $10 day pass", stationIds: "rainbow", featured: true },
+    { name: "Sam Levy's Food Court", category: "food", summary: "Lots of food in one place", description: "Burgers, pizza, coffee and dessert, with seating outside for the evening crowd.", address: "Sam Levy's Village, Borrowdale", lat: -17.7584, lng: 31.0866, hours: "Daily, 9am to 9pm", price: "$$", stationIds: "sam-levy", featured: false },
+    { name: "Mukuvisi Woodlands", category: "nature", summary: "Walk with giraffe and zebra", description: "Guided walks, horse rides and bird watching just outside the city.", address: "Glenara Ave South", lat: -17.8556, lng: 31.0812, hours: "Daily, 8am to 5pm", price: "$5 per person", stationIds: "", featured: false },
+    { name: "Lake Chivero Recreation Park", category: "family", summary: "Boats, braais and a big open lake", description: "A full day out for the family: boat hire, picnic spots and game viewing.", address: "Lake Chivero", lat: -17.912, lng: 30.801, hours: "Daily, 6am to 6pm", price: "$5 per car", stationIds: "", featured: false },
+    { name: "Eastgate Rooftop", category: "nightlife", summary: "Music and lights above the mall", description: "Friday and Saturday nights with DJs and food stalls.", address: "Eastgate Mall, Robert Mugabe Rd", lat: -17.8314, lng: 31.0519, hours: "Fri and Sat, 6pm to late", price: "$3 entry", stationIds: "eastgate", featured: false },
+  ];
+  const ids: string[] = [];
+  for (const p of list) ids.push((await db.place.create({ data: p })).id);
+  await db.review.create({ data: { userId: customerId, targetKind: "place", targetId: ids[0], rating: 5, comment: "Perfect for a sunset picnic." } });
+  await db.post.create({ data: { userId: customerId, targetKind: "place", targetId: ids[0], text: "Golden hour here is unreal." } });
+  await db.post.create({ data: { userId: customerId, targetKind: "place", targetId: ids[1], text: "Pool day with the crew!" } });
+  console.log(`  created  ${list.length} demo places`);
+}
+
 async function main() {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
@@ -87,6 +136,8 @@ async function main() {
     await seedAgent(agent.id);
     await upsertUser({ role: "admin", name: "Super Admin", email: "admin@vrcpower.test", password: "Admin1234" });
     await seedStations();
+    await seedEvents();
+    await seedPlaces(customer.id);
   }
 }
 

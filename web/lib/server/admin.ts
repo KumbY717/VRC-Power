@@ -22,6 +22,9 @@ import { passwordProblem } from "./policy";
 import type { Rules } from "./rules";
 import { RULES } from "./rules";
 import { convertRental } from "./rentals";
+import { adminEvents } from "./events";
+import { adminPlaces } from "./places";
+import { adminPosts, adminReviews } from "./social";
 import type { Tx } from "./wallet";
 import { creditPromo, debit, lockWallet, refundCash, totalCents } from "./wallet";
 
@@ -330,6 +333,10 @@ export async function buildAdminState(currentSessionId: string): Promise<AdminSt
     sessions,
     stations,
     commands,
+    events: await adminEvents(),
+    places: await adminPlaces(),
+    posts: await adminPosts(),
+    reviews: await adminReviews(),
   };
 }
 

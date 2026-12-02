@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AccountScreen from "@/components/account/AccountScreen";
 import TopUp from "@/components/account/TopUp";
 import AdminApp from "@/components/admin/AdminApp";
 import AgentApp from "@/components/agent/AgentApp";
 import AuthFlow from "@/components/auth/AuthFlow";
-import HomeScreen from "@/components/home/HomeScreen";
+import EventsScreen from "@/components/events/EventsScreen";
+import HomeScreen, { HomeRequest } from "@/components/home/HomeScreen";
+import PlacesScreen from "@/components/places/PlacesScreen";
 import Landing from "@/components/landing/Landing";
 import ActiveRental from "@/components/rental/ActiveRental";
 import OverdueNotice from "@/components/rental/OverdueNotice";
@@ -15,6 +17,8 @@ import BottomBar, { Tab } from "./BottomBar";
 import Mascot from "./Mascot";
 import { AccountProvider, useAccount } from "@/lib/account";
 import { AdminProvider } from "@/lib/admin";
+import { EventsProvider } from "@/lib/events";
+import { PlacesProvider } from "@/lib/places";
 import { AgentProvider } from "@/lib/agent";
 import "@/styles/motion.css";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -35,6 +39,29 @@ function CustomerApp() {
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [resumeRef, setResumeRef] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // the Events and Places tabs stay mounted once opened (so their scroll and open page are kept); `visited` says which
+  const [visited, setVisited] = useState({ events: false, places: false });
+  const [eventReq, setEventReq] = useState<{ id: string | null; n: number } | null>(null);
+  const [placeReq, setPlaceReq] = useState<{ id: string | null; n: number } | null>(null);
+  const [homeReq, setHomeReq] = useState<HomeRequest | null>(null);
+  const asks = useRef(0);
+
+  function goTab(t: Tab) {
+    setTab(t);
+    if (t === "events" || t === "places") setVisited((v) => (v[t] ? v : { ...v, [t]: true }));
+  }
+  /** Opens one event's or place's own page, or (with null) the tab's list. */
+  function openPage(kind: "event" | "place", id: string | null) {
+    const ask = { id, n: ++asks.current };
+    if (kind === "event") setEventReq(ask);
+    else setPlaceReq(ask);
+    goTab(kind === "event" ? "events" : "places");
+  }
+  /** Back on the map, with something selected or directions started. */
+  function showOnMap(kind: HomeRequest["kind"], id: string, action: HomeRequest["action"] = "select") {
+    setHomeReq({ kind, id, action, n: ++asks.current });
+    setTab("home");
+  }
 
   // whoever is signed in decides the name, contact details and Google photo shown on the Account screen
   useEffect(() => {
@@ -77,11 +104,38 @@ function CustomerApp() {
           onBuy={(s) => openScan({ station: s, mode: "buy" })}
           onOpenRental={() => setRentalOpen(true)}
           onTopUp={() => setTopUpOpen(true)}
+          request={homeReq}
+          onOpenEvent={(id) => openPage("event", id)}
+          onOpenPlace={(id) => openPage("place", id)}
+          onOpenEvents={() => openPage("event", null)}
+          onOpenPlaces={() => openPage("place", null)}
         />
       </div>
+      {visited.events && (
+        <div className={cn("absolute inset-0", tab !== "events" && "hidden")}>
+          <EventsScreen
+            request={eventReq}
+            onDirections={(id) => showOnMap("event", id, "directions")}
+            onShowMap={(id) => showOnMap("event", id)}
+            onPickStation={(id) => showOnMap("station", id)}
+            onToast={setToast}
+          />
+        </div>
+      )}
+      {visited.places && (
+        <div className={cn("absolute inset-0", tab !== "places" && "hidden")}>
+          <PlacesScreen
+            request={placeReq}
+            onDirections={(id) => showOnMap("place", id, "directions")}
+            onShowMap={(id) => showOnMap("place", id)}
+            onPickStation={(id) => showOnMap("station", id)}
+            onToast={setToast}
+          />
+        </div>
+      )}
       {tab === "account" && <AccountScreen onTopUp={() => setTopUpOpen(true)} onToast={setToast} />}
 
-      <BottomBar tab={tab} onTab={setTab} onScan={() => openScan()} />
+      <BottomBar tab={tab} onTab={goTab} onScan={() => openScan()} more />
 
       {scan && (
         <ScanScreen
@@ -181,7 +235,11 @@ function Gate() {
   return (
     <LocationProvider>
       <AppProvider>
-        <CustomerApp />
+        <EventsProvider>
+          <PlacesProvider>
+            <CustomerApp />
+          </PlacesProvider>
+        </EventsProvider>
       </AppProvider>
     </LocationProvider>
   );

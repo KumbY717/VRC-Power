@@ -22,6 +22,7 @@ model User {
   mustChangePassword Boolean   @default(false)
   googleId           String?   @unique // set when the customer signs in with Google
   pictureUrl         String? // their Google profile photo (a googleusercontent.com address)
+  notifSeenAt        DateTime? // notifications newer than this are "unread" (null = since they signed up)
   avatarVer          Int       @default(0) // above 0 = they uploaded their own photo (stored in Avatar); grows with each upload, negative once removed
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -33,6 +34,8 @@ model User {
   rentals            Rental[]
   agentProfile       AgentProfile?
   avatar             Avatar?
+  reviews            Review[]
+  posts              Post[]
 
   @@index([role])
 }
@@ -323,4 +326,180 @@ model Payment {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+/* ------------------------------------------------------------------ events and notifications
+   Events are what the stations are placed around (expos, concerts, festivals). The admin adds them; customers see
+   them on the map and in a list. "promoted" ones are paid-for adverts and are always labelled as such. */
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  category    String   @default("other") // "music" | "expo" | "sport" | "festival" | "food" | "community" | "other"
+  venue       String
+  address     String   @default("")
+  lat         Float
+  lng         Float
+  startsAt    DateTime
+  endsAt      DateTime
+  summary     String   @default("") // one line shown in lists and on the map card
+  description String   @default("")
+  price       String   @default("") // free text, e.g. "Free" or "$5 at the gate"
+  sponsor     String   @default("") // organiser or advertiser name
+  promoted    Boolean  @default(false) // a paid-for advert: shown first and labelled "Promoted"
+  link        String   @default("") // https address for more information or tickets
+  stationIds  String   @default("") // comma-separated ids of the stations at the event
+  status      String   @default("published") // "published" | "hidden"
+  posterVer   Int      @default(0) // above 0 = a poster was uploaded (stored in EventPoster)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  poster      EventPoster?
+
+  @@index([status, endsAt])
+}
+
+model EventPoster {
+  eventId   String   @id
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  data      Bytes
+  updatedAt DateTime @updatedAt
+}
+
+// userId empty = sent to every customer. Customers only ever read their own and the ones sent to everyone.
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  kind      String   @default("info") // "event" | "place" | "reminder" | "info"
+  title     String
+  body      String   @default("")
+  eventId   String?
+  placeId   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+/* ------------------------------------------------------------------ places and community
+   Places are the important spots customers can visit (resorts, parks, restaurants, family hangouts). Customers can
+   save them, rate them and post "memories" (a few pictures and a line). Ratings and memories work the same way for
+   events, so they are stored once, against a target (kind "place" or "event" plus its id). */
+
+model Place {
+  id          String   @id @default(cuid())
+  name        String
+  category    String   @default("other") // "resort" | "park" | "food" | "family" | "nature" | "landmark" | "nightlife" | "shopping" | "other"
+  summary     String   @default("")
+  description String   @default("")
+  address     String   @default("")
+  lat         Float
+  lng         Float
+  hours       String   @default("") // free text, e.g. "Daily 8am to 6pm"
+  price       String   @default("") // free text, e.g. "Free entry" or "$5 per car"
+  phone       String   @default("")
+  link        String   @default("") // https address
+  stationIds  String   @default("") // comma-separated ids of the stations at or beside the place
+  featured    Boolean  @default(false) // shown first
+  status      String   @default("published") // "published" | "hidden"
+  coverVer    Int      @default(0) // above 0 = a cover picture was uploaded (stored in PlaceCover)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  cover       PlaceCover?
+
+  @@index([status])
+}
+
+model PlaceCover {
+  placeId   String   @id
+  place     Place    @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  data      Bytes
+  updatedAt DateTime @updatedAt
+}
+
+// "Saved" places (the heart).
+model PlaceSave {
+  userId    String
+  placeId   String
+  createdAt DateTime @default(now())
+
+  @@id([userId, placeId])
+  @@index([placeId])
+}
+
+// "I'm going", with an optional reminder. The reminder becomes a notification once its time has come (see notificationsFor).
+model EventInterest {
+  id        String    @id @default(cuid())
+  userId    String
+  eventId   String
+  remindKey String    @default("") // "" | "1h" | "3h" | "1d"
+  remindAt  DateTime?
+  firedAt   DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+  @@index([remindAt, firedAt])
+}
+
+// One rating (1 to 5, with an optional comment) per person per place or event. Changing it replaces it.
+model Review {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetKind String // "place" | "event"
+  targetId   String
+  rating     Int
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, targetKind, targetId])
+  @@index([targetKind, targetId, createdAt])
+}
+
+// A memory: a line of text and up to 5 pictures about a place or event.
+model Post {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetKind String // "place" | "event"
+  targetId   String
+  text       String      @default("")
+  photoCount Int         @default(0)
+  status     String      @default("visible") // "visible" | "hidden" (hidden by an admin, or after 3 reports)
+  reports    Int         @default(0)
+  createdAt  DateTime    @default(now())
+  photos     PostPhoto[]
+  likes      PostLike[]
+  flags      PostReport[]
+
+  @@index([targetKind, targetId, createdAt])
+  @@index([createdAt])
+}
+
+model PostPhoto {
+  id     String @id @default(cuid())
+  postId String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  idx    Int
+  data   Bytes
+
+  @@unique([postId, idx])
+}
+
+model PostLike {
+  userId String
+  postId String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+}
+
+model PostReport {
+  userId    String
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, postId])
 }

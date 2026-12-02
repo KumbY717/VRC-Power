@@ -33,10 +33,16 @@ const REROUTE_GAP_MS = 20_000;
 
 export default function NavPanel({
   station,
+  isEvent = false,
+  isPlace = false,
   onClose,
   onRoute,
 }: {
   station: Station;
+  /** the place is an event, not a station (changes only the words on arrival) */
+  isEvent?: boolean;
+  /** the destination is a place to visit, not a station */
+  isPlace?: boolean;
   onClose: () => void;
   /** Hands the line to the map. `refit` = zoom the map to show all of it. */
   onRoute: (coords: [number, number][] | null, refit: boolean) => void;
@@ -217,7 +223,7 @@ export default function NavPanel({
               </span>
               <div className="leading-tight">
                 <p className="font-heading text-lg font-bold">You&apos;ve arrived</p>
-                <p className="text-sm text-muted">Scan the QR code on the station to rent a power bank.</p>
+                <p className="text-sm text-muted">{isPlace ? "Enjoy your visit. Look for a VRC station if you need a power bank." : isEvent ? "Enjoy the event. Look for a VRC station to rent a power bank." : "Scan the QR code on the station to rent a power bank."}</p>
               </div>
             </div>
           ) : (

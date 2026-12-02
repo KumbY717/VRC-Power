@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, Clock, Cpu, CreditCard, LayoutDashboard, LogOut, Menu, ShieldCheck, SlidersHorizontal, Users, X } from "lucide-react";
+import { Briefcase, CalendarDays, Clock, MapPinned, MessagesSquare, Cpu, CreditCard, LayoutDashboard, LogOut, Menu, ShieldCheck, SlidersHorizontal, Users, X } from "lucide-react";
 import Logo from "@/components/shared/Logo";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import AgentsView from "./AgentsView";
 import CustomersView from "./CustomersView";
+import CommunityView from "./CommunityView";
+import EventsView from "./EventsView";
+import PlacesView from "./PlacesView";
 import Overview from "./Overview";
 import PaymentsView from "./PaymentsView";
 import RentalsView from "./RentalsView";
@@ -14,12 +17,15 @@ import RulesView from "./RulesView";
 import SecurityView from "./SecurityView";
 import StationsView from "./StationsView";
 
-type View = "overview" | "agents" | "stations" | "customers" | "rentals" | "payments" | "rules" | "security";
+type View = "overview" | "agents" | "stations" | "events" | "places" | "community" | "customers" | "rentals" | "payments" | "rules" | "security";
 
 const NAV: { id: View; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "agents", label: "Agents", icon: Briefcase },
   { id: "stations", label: "Stations", icon: Cpu },
+  { id: "events", label: "Events and ads", icon: CalendarDays },
+  { id: "places", label: "Places", icon: MapPinned },
+  { id: "community", label: "Community", icon: MessagesSquare },
   { id: "customers", label: "Customers", icon: Users },
   { id: "rentals", label: "Rentals and tracking", icon: Clock },
   { id: "payments", label: "Top-ups", icon: CreditCard },
@@ -93,6 +99,9 @@ export default function AdminApp() {
             {view === "overview" && <Overview />}
             {view === "agents" && <AgentsView onToast={setToast} />}
             {view === "stations" && <StationsView onToast={setToast} />}
+            {view === "events" && <EventsView onToast={setToast} />}
+            {view === "places" && <PlacesView onToast={setToast} />}
+            {view === "community" && <CommunityView onToast={setToast} />}
             {view === "customers" && <CustomersView onToast={setToast} />}
             {view === "rentals" && <RentalsView onToast={setToast} />}
             {view === "payments" && <PaymentsView />}
