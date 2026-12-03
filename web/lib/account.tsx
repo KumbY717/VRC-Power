@@ -21,7 +21,7 @@ export type Method = { id: string; type: MethodType; number: string };
 export type Profile = { name: string; phone: string; email: string; avatar: number; photo: string; usePhoto: boolean };
 /** The picture to show for this person: their Google photo unless they chose a cartoon avatar, else null. */
 export const profilePhoto = (p: Profile): string | null => (p.photo && p.usePhoto ? p.photo : null);
-export type Notify = { reminders: boolean; receipts: boolean; promos: boolean };
+export type Notify = { reminders: boolean; receipts: boolean; promos: boolean; lowBalance: boolean };
 
 type Data = {
   /** 2 = Deep light is the default look. Settings saved before that (no number) move to it once. */
@@ -33,6 +33,14 @@ type Data = {
   borders: boolean;
   /** Soft shapes behind the screens. On unless the person (or their phone's data saver) turns it off. */
   graphics: boolean;
+  /** Save data: no picture preloading and no background art, so the app uses less of a small data bundle. */
+  saveData: boolean;
+  /** Calm the app down: animations and slides are nearly instant. */
+  reduceMotion: boolean;
+  /** Show the VRC Credits amount next to the dollar balance (they are always equal: 1 credit = $1). */
+  showCredits: boolean;
+  /** The amount the top-up screen starts on, in dollars. */
+  topUpDefault: number;
   /** false until the person has picked a look in the first-login screen (or had settings from before it existed). */
   themePicked: boolean;
   textSize: TextSize;
@@ -56,13 +64,17 @@ const DEFAULT: Data = {
   contrast: false,
   borders: false,
   graphics: true,
+  saveData: false,
+  reduceMotion: false,
+  showCredits: true,
+  topUpDefault: 15,
   themePicked: false,
   textSize: "normal",
   glassClear: GLASS_CLEAR_DEFAULT,
   glassFx: false,
   glassRefract: false,
   lang: "en",
-  notify: { reminders: true, receipts: true, promos: false },
+  notify: { reminders: true, receipts: true, promos: false, lowBalance: true },
   profile: { name: USER.name, phone: USER.phone, email: "", avatar: 0, photo: "", usePhoto: true },
   methods: [{ id: "m1", type: "ecocash", number: "0771234567" }],
   defaultMethodId: "m1",
@@ -88,6 +100,10 @@ function merge(raw: unknown): Data {
     contrast: !!r.contrast,
     borders: !!r.borders,
     graphics: r.graphics !== false,
+    saveData: !!r.saveData,
+    reduceMotion: !!r.reduceMotion,
+    showCredits: r.showCredits !== false,
+    topUpDefault: [5, 10, 15, 20, 50].includes(Number(r.topUpDefault)) ? Number(r.topUpDefault) : 15,
     // settings saved before this screen existed count as already chosen
     themePicked: typeof r.themePicked === "boolean" ? r.themePicked : current,
     textSize: r.textSize === "large" ? "large" : "normal",
@@ -105,7 +121,7 @@ function merge(raw: unknown): Data {
 type Ctx = Data & {
   /** this browser's saved settings have been read (before that, the values are just the defaults) */
   ready: boolean;
-  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "borders" | "graphics" | "themePicked" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
+  set: (patch: Partial<Pick<Data, "style" | "theme" | "contrast" | "borders" | "graphics" | "saveData" | "reduceMotion" | "showCredits" | "topUpDefault" | "themePicked" | "textSize" | "lang" | "glassClear" | "glassFx" | "glassRefract">>) => void;
   setNotify: (key: keyof Notify, value: boolean) => void;
   updateProfile: (p: Partial<Profile>) => void;
   addMethod: (type: MethodType, number: string) => Method;
@@ -147,8 +163,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     else delete el.dataset.contrast;
     if (data.borders) el.dataset.borders = "on";
     else delete el.dataset.borders;
+    if (data.reduceMotion) el.dataset.motion = "reduced";
+    else delete el.dataset.motion;
     el.style.fontSize = data.textSize === "large" ? "18.5px" : "";
-  }, [data.style, data.theme, data.contrast, data.borders, data.textSize]);
+  }, [data.style, data.theme, data.contrast, data.borders, data.textSize, data.reduceMotion]);
 
   // Glass only: the clarity slider, and the opt-in effects. Nothing here runs for Joy, Deep or VRC.
   const glass = data.style === "glass";

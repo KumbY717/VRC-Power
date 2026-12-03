@@ -91,7 +91,7 @@ export default function StationSheet({
         <div className="mt-1 flex justify-between">
           <span className="text-muted">Minimum balance</span>
           <span className={cn("font-semibold", !enough && "text-warn")}>
-            {RULES.minBalance} credits
+            {money(RULES.minBalance)}
           </span>
         </div>
       </div>
@@ -128,7 +128,7 @@ export default function StationSheet({
       )}
       {live && !enough && (
         <p className="mt-2 text-xs text-warn">
-          You have {money(balance)}. Renting needs at least {RULES.minBalance} credits.
+          You have {money(balance)}. Renting needs at least {money(RULES.minBalance)}.
         </p>
       )}
     </Sheet>

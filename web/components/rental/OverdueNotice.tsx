@@ -15,7 +15,7 @@ export default function OverdueNotice() {
         <h3 className="mt-3 font-heading text-2xl font-bold">Rental converted</h3>
         <p className="mt-2 text-sm text-muted">
           The power bank from {notice.stationName} wasn&apos;t returned within {RULES.overdueHours} hours,
-          so it became a purchase. {money(notice.amount)} of your credits were used.
+          so it became a purchase. {money(notice.amount)} was taken from your wallet.
         </p>
         <button onClick={clearNotice} className="mt-5 w-full rounded-full bg-lime py-3.5 font-bold text-ink">
           Understood

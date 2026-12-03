@@ -32,12 +32,12 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
   const { closing, close: onClose } = useClosing(onCloseNow, 260);
   const { balance, accountCode, refresh } = useApp();
   const [busy, setBusy] = useState(false);
-  const { methods, addMethod } = useAccount();
+  const { methods, addMethod, topUpDefault } = useAccount();
   const [step, setStep] = useState<Step>(resumeRef ? "pending" : "amount");
   const [payment, setPayment] = useState<PaymentDto | null>(null);
   const [ref, setRef] = useState<string | null>(resumeRef);
   const [slow, setSlow] = useState(false);
-  const [amount, setAmount] = useState("15");
+  const [amount, setAmount] = useState(String(topUpDefault));
   const [kind, setKind] = useState<Kind | null>(null);
   const [number, setNumber] = useState("");
   const [save, setSave] = useState(true);
@@ -123,7 +123,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
   }, [step, ref, refresh]);
 
   const heading =
-    step === "amount" ? "Top up credits" : step === "method" ? "Pay with" : step === "agent" ? "Pay cash" : step === "pending" ? "Approve payment" : step === "success" ? "Top-up complete" : "Payment failed";
+    step === "amount" ? "Top up" : step === "method" ? "Pay with" : step === "agent" ? "Pay cash" : step === "pending" ? "Approve payment" : step === "success" ? "Top-up complete" : "Payment failed";
   const pendingKind = payment?.method ?? kind;
 
   return (
@@ -145,7 +145,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
           {step === "amount" && (
             <>
               <div className="rounded-3xl border border-line bg-surface p-5">
-                <p className="text-sm text-muted">Amount (USD = credits)</p>
+                <p className="text-sm text-muted">Amount (USD)</p>
                 <div className="mt-1 flex items-baseline gap-1 font-heading text-5xl font-bold">
                   <span className="text-muted">$</span>
                   <input
@@ -179,7 +179,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
                 <div className="flex justify-between"><span className="text-muted">Current balance</span><span className="font-semibold">{money(balance)}</span></div>
                 <div className="flex justify-between"><span className="text-muted">Balance after</span><span className="font-semibold">{money(after)}</span></div>
                 {amountOk && after < RULES.minBalance && (
-                  <p className="pt-1 text-warn">You&apos;ll still be under the {RULES.minBalance}-credit minimum needed to rent.</p>
+                  <p className="pt-1 text-warn">You&apos;ll still be under the {money(RULES.minBalance)} minimum needed to rent.</p>
                 )}
               </div>
               <button
@@ -196,7 +196,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
           {step === "method" && (
             <>
               <p className="text-sm text-muted">
-                Adding <span className="font-bold text-fg">{money(value)}</span> in VRC Credits.
+                Adding <span className="font-bold text-fg">{money(value)}</span> to your wallet.
               </p>
               {([
                 { k: "ecocash", icon: Smartphone, sub: "Pay with your Econet wallet" },
@@ -261,7 +261,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
               <ol className="space-y-2 rounded-3xl border border-line bg-surface p-4 text-left text-sm">
                 <li><span className="font-bold">1.</span> Hand {money(value)} in cash to the VRC agent.</li>
                 <li><span className="font-bold">2.</span> Show this QR code. The agent scans it.</li>
-                <li><span className="font-bold">3.</span> Your credits arrive instantly. Tap Unlock.</li>
+                <li><span className="font-bold">3.</span> Your money arrives instantly. Tap Unlock.</li>
               </ol>
               <button onClick={onClose} className="w-full rounded-full bg-lime py-4 text-base font-bold text-ink">
                 Done
@@ -312,7 +312,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
               <p className="text-xs text-muted">Waiting for approval…</p>
               {slow && (
                 <p className="mx-auto max-w-xs text-sm text-warn">
-                  This is taking a while. If you already approved, your credits will still arrive. You can close this and check your balance later.
+                  This is taking a while. If you already approved, your top-up will still arrive. You can close this and check your balance later.
                 </p>
               )}
               {payment?.simulated && (
@@ -339,7 +339,7 @@ export default function TopUp({ onClose: onCloseNow, resumeRef = null }: { onClo
                 <p className="mx-auto max-w-xs text-sm text-muted">You&apos;re ready to rent. Tap Scan on the map.</p>
               ) : (
                 <p className="mx-auto max-w-xs text-sm text-warn">
-                  You need {RULES.minBalance} credits to rent, so you&apos;re {money(RULES.minBalance - balance)} short.
+                  You need {money(RULES.minBalance)} to rent, so you&apos;re {money(RULES.minBalance - balance)} short.
                 </p>
               )}
               <button onClick={onClose} className="w-full rounded-full bg-lime py-4 text-base font-bold text-ink">

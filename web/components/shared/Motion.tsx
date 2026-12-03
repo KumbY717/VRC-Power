@@ -210,7 +210,7 @@ export function TabPanels<T extends string>({
     let cancelled = false;
     let handle = 0;
     let i = 0;
-    const idle = (fn: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : window.setTimeout(fn, 400));
+    const idle = (fn: () => void) => (typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(fn, { timeout: 4000 }) : window.setTimeout(fn, 400));
     const next = () => {
       if (cancelled || i >= warm.length) return;
       const id = warm[i++];
@@ -221,7 +221,7 @@ export function TabPanels<T extends string>({
     return () => {
       cancelled = true;
       window.clearTimeout(start);
-      if ("cancelIdleCallback" in window) window.cancelIdleCallback(handle);
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
     };
   }, [warm]);

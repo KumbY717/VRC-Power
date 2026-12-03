@@ -32,7 +32,7 @@ export default function QrSheet({ onClose: onCloseNow }: { onClose: () => void }
         </div>
         <p className="mt-4 font-mono text-2xl font-bold tracking-widest">{accountCode}</p>
         <p className="mt-2 text-sm text-muted">
-          Show this to a VRC agent when you pay cash. They scan it and your credits arrive instantly.
+          Show this to a VRC agent when you pay cash. They scan it and your money arrives instantly.
           Turn your screen brightness up so it scans quickly.
         </p>
       </div>

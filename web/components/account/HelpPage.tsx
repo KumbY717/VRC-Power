@@ -12,12 +12,12 @@ const FAQ: [string, string][] = [
     `Scan the QR sticker on a station and a power bank pops out. It costs $${RULES.ratePerHour} per hour. Return it to any VRC station and billing stops.`,
   ],
   [
-    "Why do I need 15 credits?",
-    `Your balance is a security hold. You need at least ${RULES.minBalance} credits to rent, and the hours you use are deducted when you return the power bank.`,
+    "Why do I need $15?",
+    `Your balance is a security hold. You need at least $${RULES.minBalance} to rent, and the hours you use are deducted when you return the power bank.`,
   ],
   [
     "What if I don't return it?",
-    `After ${RULES.overdueHours} hours the rental becomes a purchase and ${RULES.outrightPrice} credits are used to cover the power bank.`,
+    `After ${RULES.overdueHours} hours the rental becomes a purchase and $${RULES.outrightPrice} is used to cover the power bank.`,
   ],
   [
     "Can I get a refund?",
@@ -25,7 +25,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "I only have cash.",
-    "Find a VRC agent at the event. Give them cash, show your QR code from Account, and your credits arrive straight away.",
+    "Find a VRC agent at the event. Give them cash, show your QR code from Account, and your money arrives straight away.",
   ],
   [
     "Can I just buy one?",

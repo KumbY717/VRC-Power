@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useAccount } from "@/lib/account";
 import { useEvents } from "@/lib/events";
 import { usePlaces } from "@/lib/places";
 import { posterUrl } from "@/lib/eventInfo";
@@ -16,8 +17,8 @@ function canSpare() {
   return !(c?.saveData === true || c?.effectiveType === "slow-2g" || c?.effectiveType === "2g");
 }
 
-const idle = (fn: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : window.setTimeout(fn, 250));
-const cancelIdle = (h: number) => ("cancelIdleCallback" in window ? window.cancelIdleCallback(h) : window.clearTimeout(h));
+const idle = (fn: () => void) => (typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(fn, { timeout: 3000 }) : window.setTimeout(fn, 250));
+const cancelIdle = (h: number) => (typeof window.cancelIdleCallback === "function" ? window.cancelIdleCallback(h) : window.clearTimeout(h));
 
 /**
  * Renders nothing. A little after the app has started, and only while the phone is idle, it loads and decodes the first few
@@ -27,9 +28,10 @@ const cancelIdle = (h: number) => ("cancelIdleCallback" in window ? window.cance
 export default function Warmup() {
   const { events } = useEvents();
   const { places } = usePlaces();
+  const { saveData } = useAccount();
 
   useEffect(() => {
-    if (!canSpare()) return;
+    if (saveData || !canSpare()) return;
     const urls = [...events.map(posterUrl), ...places.map(coverUrl)].filter((u): u is string => !!u && !kept.has(u));
     if (urls.length === 0) return;
     let handle = 0;
@@ -53,7 +55,7 @@ export default function Warmup() {
       window.clearTimeout(start);
       cancelIdle(handle);
     };
-  }, [events, places]);
+  }, [events, places, saveData]);
 
   return null;
 }

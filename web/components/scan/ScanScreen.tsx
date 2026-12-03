@@ -227,17 +227,17 @@ export default function ScanScreen({
                   {mode === "rent" ? (
                     <>
                       <Row label="Rate" value={`${money(RULES.ratePerHour)} / hour`} />
-                      <Row label="Minimum balance" value={`${RULES.minBalance} credits`} />
+                      <Row label="Minimum balance" value={money(RULES.minBalance)} />
                       <Row label="Your balance" value={money(balance)} warn={!enough} />
                       <p className="pt-2 text-xs text-muted">
                         Return it to any VRC station within {RULES.overdueHours} hours. After that it
-                        becomes a purchase and {RULES.outrightPrice} credits are used.
+                        becomes a purchase and {money(RULES.outrightPrice)} is used.
                       </p>
                     </>
                   ) : (
                     <>
                       <Row label="Price" value={`${money(RULES.outrightPrice)} flat`} />
-                      <Row label="Pay with" value="VRC Credits" />
+                      <Row label="Pay with" value="Wallet balance" />
                       <Row label="Your balance" value={money(balance)} warn={!enough} />
                       <p className="pt-2 text-xs text-muted">
                         The slot opens and the power bank is yours to keep. No returns.
@@ -249,7 +249,7 @@ export default function ScanScreen({
                 {blocked && <p className="rounded-2xl bg-warn/15 p-3 text-sm text-warn">{blocked}</p>}
                 {!blocked && !enough && (
                   <p className="rounded-2xl bg-warn/15 p-3 text-sm text-warn">
-                    You need {need} credits for this. Top up first.
+                    You need {money(need)} for this. Top up first.
                   </p>
                 )}
               </div>
@@ -263,7 +263,7 @@ export default function ScanScreen({
                     onClick={onTopUp}
                     className="w-full rounded-full bg-lime py-4 text-base font-bold text-ink"
                   >
-                    Top up credits
+                    Top up wallet
                   </button>
                 ) : (
                   <button

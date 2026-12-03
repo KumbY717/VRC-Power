@@ -54,7 +54,7 @@ function CustomerBar({ tab, onTab, onScan }: { tab: Tab; onTab: (t: Tab) => void
 function CustomerApp() {
   const { rental } = useApp();
   const { session } = useAuth();
-  const { updateProfile, ready, themePicked } = useAccount();
+  const { updateProfile, ready, themePicked, saveData } = useAccount();
   const [tab, setTab] = useState<Tab>("home");
   // the bar answers a tap at once; the screens follow a moment later so a tap never waits for a screen to draw
   const shownTab = useDeferredValue(tab);
@@ -131,7 +131,7 @@ function CustomerApp() {
       <TabPanels
         order={TAB_ORDER}
         tab={shownTab}
-        warm={WARM}
+        warm={saveData ? undefined : WARM}
         keepSize={KEEP}
         panels={{
           home: (

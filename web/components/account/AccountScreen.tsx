@@ -1,26 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, ChevronRight, CircleHelp, Clock, CreditCard, LogOut, QrCode, Settings, User, Users, Wallet } from "lucide-react";
+import { ChevronRight, CircleHelp, Clock, CreditCard, LogOut, QrCode, Settings, User, Wallet } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
-import { PaneContext } from "@/components/shared/SubPage";
+import SubPage, { PaneContext } from "@/components/shared/SubPage";
 import { profilePhoto, useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { RULES, money } from "@/lib/mock";
 import { useApp } from "@/lib/store";
-import { usePeople } from "@/lib/people";
 import { useMedia } from "@/lib/useMedia";
 import HelpPage from "./HelpPage";
 import HistoryPage from "./HistoryPage";
 import MethodsPage from "./MethodsPage";
+import Overview, { BalanceCard } from "./Overview";
 import ProfilePage from "./ProfilePage";
 import QrSheet from "./QrSheet";
 import SettingsPage from "./SettingsPage";
 
 type PageId = "overview" | "profile" | "methods" | "history" | "settings" | "help";
 type Icon = React.ComponentType<{ size?: number; className?: string }>;
-type Item = { id: PageId | "qr" | "friends"; icon: Icon; label: string; hint?: string; only?: "wide" | "narrow" };
+type Item = { id: PageId | "qr"; icon: Icon; label: string; hint?: string; only?: "wide" | "narrow" };
 type Group = { title: string; items: Item[] };
 
 /** A row in the phone menu: opens the page over the whole screen. */
@@ -58,67 +57,22 @@ function NavItem({ item, active, onClick }: { item: Item; active: boolean; onCli
   );
 }
 
-/** Credits balance, progress to the rental minimum, and the top-up buttons. */
-function Credits({ onTopUp, onQr }: { onTopUp: () => void; onQr: () => void }) {
-  const { balance } = useApp();
-  const pct = Math.min(100, Math.round((balance / RULES.minBalance) * 100));
-  const enough = balance >= RULES.minBalance;
-  return (
-    <>
-      <div className="rounded-3xl bg-lime p-5 text-ink shadow-card">
-        <p className="text-xs font-bold uppercase tracking-wider opacity-80">VRC Credits</p>
-        <p className="font-heading text-5xl font-bold leading-tight">{money(balance)}</p>
-        <div
-          className="mt-3 h-3 overflow-hidden rounded-full bg-ink/20"
-          role="progressbar"
-          aria-valuenow={Math.min(balance, RULES.minBalance)}
-          aria-valuemin={0}
-          aria-valuemax={RULES.minBalance}
-          aria-label="Progress toward the minimum rental balance"
-        >
-          <div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
-        </div>
-        <p className="mt-2 text-sm font-semibold">
-          {enough
-            ? `You're above the ${RULES.minBalance}-credit minimum. Ready to rent.`
-            : `${money(RULES.minBalance - balance)} more to reach the ${RULES.minBalance}-credit minimum.`}
-        </p>
-        <div className="mt-4 flex gap-2">
-          <button onClick={onTopUp} className="flex-1 rounded-full bg-ink py-3.5 text-base font-bold text-lime">
-            Top up
-          </button>
-          <button onClick={onQr} className="flex items-center justify-center gap-2 rounded-full border-2 border-ink px-4 py-3.5 text-sm font-bold">
-            <Banknote size={18} /> Pay cash
-          </button>
-        </div>
-      </div>
-
-      <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
-        <span className="font-bold text-fg">How credits work: </span>
-        they&apos;re non-transferable and can only be used on VRC rentals and purchases. Unused cash top-ups can be refunded to where they came from.
-        Promo credits can&apos;t.
-      </p>
-    </>
-  );
-}
-
 export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => void; onToast: (m: string) => void }) {
   const { history } = useApp();
   const { profile, methods } = useAccount();
   const { signOut } = useAuth();
-  const people = usePeople();
   const wide = useMedia("(min-width: 768px)");
   const [page, setPage] = useState<PageId | null>(null);
   const [qr, setQr] = useState(false);
 
-  const current: PageId | null = wide ? (page ?? "overview") : page && page !== "overview" ? page : null;
+  const current: PageId | null = wide ? (page ?? "overview") : page;
   const back = () => setPage(null);
 
   const groups: Group[] = [
     {
-      title: "Wallet",
+      title: "",
       items: [
-        { id: "overview", icon: Wallet, label: "Overview", only: "wide" },
+        { id: "overview", icon: Wallet, label: "Overview", hint: "Spending, charts and tips" },
         { id: "methods", icon: CreditCard, label: "Payment methods", hint: methods.length ? `${methods.length} saved` : "None saved yet" },
         { id: "history", icon: Clock, label: "History", hint: `${history.length} transactions` },
         { id: "qr", icon: QrCode, label: "My QR code", hint: "For cash top-ups with an agent" },
@@ -128,26 +82,20 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
       title: "Account",
       items: [
         { id: "profile", icon: User, label: "Profile", only: "wide" },
-        {
-          id: "friends",
-          icon: Users,
-          label: "Friends",
-          hint: people.waiting ? `${people.waiting} request${people.waiting === 1 ? "" : "s"} waiting` : people.state ? `${people.state.friends.length} friends · ${people.state.following.length} following` : "Your tag, friends and followers",
-        },
         { id: "settings", icon: Settings, label: "Settings", hint: "Appearance, contact, notifications, password" },
       ],
     },
     { title: "Support", items: [{ id: "help", icon: CircleHelp, label: "Help and support" }] },
   ];
-  const pick = (id: Item["id"]) => (id === "qr" ? setQr(true) : id === "friends" ? people.openFriends(people.waiting ? "requests" : "friends") : setPage(id));
+  const pick = (id: Item["id"]) => (id === "qr" ? setQr(true) : setPage(id));
 
   const detail = (
     <>
       {current === "overview" && (
-        <div className="space-y-4">
-          <h2 className="font-heading text-3xl font-bold">Overview</h2>
-          <Credits onTopUp={onTopUp} onQr={() => setQr(true)} />
-        </div>
+        <SubPage title="Overview" onBack={back}>
+          {wide && <BalanceCard onTopUp={onTopUp} onQr={() => setQr(true)} />}
+          <Overview />
+        </SubPage>
       )}
       {current === "profile" && <ProfilePage onBack={back} onToast={onToast} />}
       {current === "methods" && <MethodsPage onBack={back} onToast={onToast} onShowQr={() => setQr(true)} />}
@@ -183,7 +131,7 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
             <nav aria-label="Account" className="stagger space-y-4 rounded-3xl border border-line bg-surface p-3">
               {groups.map((g) => (
                 <div key={g.title}>
-                  <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-muted">{g.title}</p>
+                  {g.title && <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-muted">{g.title}</p>}
                   <div className="space-y-0.5">
                     {g.items
                       .filter((i) => i.only !== "narrow")
@@ -217,11 +165,11 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
             </button>
           </div>
 
-          <Credits onTopUp={onTopUp} onQr={() => setQr(true)} />
+          <BalanceCard onTopUp={onTopUp} onQr={() => setQr(true)} />
 
           {groups.map((g) => (
             <div key={g.title}>
-              <p className="px-2 pb-2 text-xs font-bold uppercase tracking-wider text-muted">{g.title}</p>
+              {g.title && <p className="px-2 pb-2 text-xs font-bold uppercase tracking-wider text-muted">{g.title}</p>}
               <div className="overflow-hidden rounded-3xl border border-line bg-surface">
                 {g.items
                   .filter((i) => i.only !== "wide")

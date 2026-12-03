@@ -354,7 +354,7 @@ export default function HomeScreen({
                       <div className="min-w-0 flex-1 leading-tight">
                         <p className="font-heading text-lg font-bold">Ready when you are</p>
                         <p className="text-xs text-muted">
-                          Rent from <span className="font-semibold text-fg">${RULES.ratePerHour}/hr</span> · {RULES.ratePerHour} VRC Credit per hour
+                          Rent from <span className="font-semibold text-fg">${RULES.ratePerHour}/hr</span> · paid from your wallet
                         </p>
                       </div>
                       <button onClick={onScan} className="flex shrink-0 items-center gap-2 rounded-full bg-lime px-4 py-3 text-sm font-bold text-ink hover:brightness-105">

@@ -22,8 +22,8 @@ const KIND_LABEL: Record<TxnKind, string> = {
   topup: "Top-up",
   purchase: "Purchase",
   overdue: "Overdue purchase",
-  gift: "Credits from a friend",
-  family: "Family credits",
+  gift: "Received from a friend",
+  family: "Family wallet",
 };
 
 function Icon({ kind }: { kind: TxnKind }) {

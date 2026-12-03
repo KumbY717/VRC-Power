@@ -8,6 +8,7 @@ import { Lang, Style, TextSize, Theme, useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
 import { refractSupported } from "@/lib/glass";
 import { cn } from "@/lib/cn";
+import { RULES, money } from "@/lib/mock";
 import { isZwMobile, passwordScore } from "@/lib/validate";
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -64,9 +65,10 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-type Tab = "appearance" | "contact" | "notifications" | "security" | "about";
+type Tab = "appearance" | "wallet" | "contact" | "notifications" | "security" | "about";
 const TABS: { id: Tab; label: string }[] = [
   { id: "appearance", label: "Appearance" },
+  { id: "wallet", label: "Wallet" },
   { id: "contact", label: "Contact" },
   { id: "notifications", label: "Notifications" },
   { id: "security", label: "Security" },
@@ -122,7 +124,7 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
 
   return (
     <SubPage title="Settings" onBack={onBack}>
-      <Tabs<Tab> tabs={session?.role === "customer" ? TABS : TABS.filter((t) => t.id !== "contact")} value={tab} onChange={setTab} label="Settings sections" idPrefix="settings" />
+      <Tabs<Tab> tabs={session?.role === "customer" ? TABS : TABS.filter((t) => t.id !== "contact" && t.id !== "wallet")} value={tab} onChange={setTab} label="Settings sections" idPrefix="settings" />
       <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-${tab}`} key={tab} className="list-in space-y-4">
       {tab === "appearance" && (<>
       <Card title="Appearance">
@@ -205,9 +207,6 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
             <Toggle checked={a.borders || a.contrast} onChange={(v) => a.set({ borders: v })} label="Show borders" />
           </Row>
         )}
-        <Row label="Background graphics" hint="Soft shapes behind the screens for a bit of depth. Turn off to save battery on an older phone.">
-          <Toggle checked={a.graphics} onChange={(v) => a.set({ graphics: v })} label="Background graphics" />
-        </Row>
         <Row label="High contrast" hint="Stronger borders and brighter text">
           <Toggle checked={a.contrast} onChange={(v) => a.set({ contrast: v })} label="High contrast" />
         </Row>
@@ -222,6 +221,18 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
         </div>
       </Card>
 
+      <Card title="Speed and data">
+        <Row label="Background graphics" hint="Soft shapes behind the screens for a bit of depth. Turn off to save battery on an older phone.">
+          <Toggle checked={a.graphics && !a.saveData} onChange={(v) => a.set({ graphics: v })} label="Background graphics" />
+        </Row>
+        <Row label="Save data" hint="Skips background pictures and doesn't load pictures ahead of time, so the app uses less of your data bundle.">
+          <Toggle checked={a.saveData} onChange={(v) => a.set({ saveData: v })} label="Save data" />
+        </Row>
+        <Row label="Reduce animations" hint="Slides and fades happen at once. Easier on an older phone, and on the eyes.">
+          <Toggle checked={a.reduceMotion} onChange={(v) => a.set({ reduceMotion: v })} label="Reduce animations" />
+        </Row>
+      </Card>
+
       <Card title="Language">
         <Segmented<Lang>
           label="Language"
@@ -230,6 +241,46 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
           options={[{ id: "en", label: "English" }, { id: "sn", label: "Shona" }, { id: "nd", label: "Ndebele" }]}
         />
         {a.lang !== "en" && <p className="text-sm text-muted">Shona and Ndebele translations are coming soon. Your choice is saved.</p>}
+      </Card>
+
+      <button
+        onClick={() => {
+          a.set({ style: "deep", theme: "light", contrast: false, borders: false, graphics: true, saveData: false, reduceMotion: false, textSize: "normal", glassFx: false, glassRefract: false });
+          onToast("Appearance reset");
+        }}
+        className="w-full rounded-full border border-line bg-surface py-3.5 font-bold"
+      >
+        Reset appearance to default
+      </button>
+      </>)}
+
+      {tab === "wallet" && (<>
+      <Card title="How your balance is shown">
+        <Row label="Show VRC Credits too" hint={`Your balance always leads in dollars. This adds the credits amount next to it ($1 is 1 VRC Credit).`}>
+          <Toggle checked={a.showCredits} onChange={(v) => a.set({ showCredits: v })} label="Show VRC Credits next to dollars" />
+        </Row>
+      </Card>
+
+      <Card title="Top-ups">
+        <div>
+          <p className="mb-2 font-semibold">Start the top-up screen on</p>
+          <Segmented<string>
+            label="Default top-up amount"
+            value={String(a.topUpDefault)}
+            onChange={(v) => a.set({ topUpDefault: Number(v) })}
+            options={[5, 10, 15, 20, 50].map((n) => ({ id: String(n), label: `$${n}` }))}
+          />
+          <p className="mt-2 text-sm text-muted">You can still change the amount each time. You need {money(RULES.minBalance)} in your wallet to rent.</p>
+        </div>
+      </Card>
+
+      <Card title="The rules, in short">
+        <ul className="space-y-2 text-sm text-muted">
+          <li><span className="font-bold text-fg">{money(RULES.ratePerHour)} per hour</span> while a power bank is out.</li>
+          <li><span className="font-bold text-fg">{money(RULES.minBalance)} minimum</span> in your wallet to start a rental.</li>
+          <li>If it&apos;s not back after <span className="font-bold text-fg">{RULES.overdueHours} hours</span>, it becomes a purchase and <span className="font-bold text-fg">{money(RULES.outrightPrice)}</span> is used.</li>
+          <li>Money you paid in and didn&apos;t use can be refunded to where it came from. Promo balance can&apos;t.</li>
+        </ul>
       </Card>
       </>)}
 
@@ -265,6 +316,9 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
       <Card title="Notifications">
         <Row label="Rental reminders" hint="Before your 24 hours run out">
           <Toggle checked={a.notify.reminders} onChange={(v) => a.setNotify("reminders", v)} label="Rental reminders" />
+        </Row>
+        <Row label="Low balance" hint={`When your wallet drops under ${money(RULES.minBalance)}, the amount you need to rent`}>
+          <Toggle checked={a.notify.lowBalance} onChange={(v) => a.setNotify("lowBalance", v)} label="Low balance alerts" />
         </Row>
         <Row label="Receipts" hint="After every rental or top-up">
           <Toggle checked={a.notify.receipts} onChange={(v) => a.setNotify("receipts", v)} label="Receipts" />

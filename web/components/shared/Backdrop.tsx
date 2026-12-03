@@ -40,9 +40,9 @@ const ITEMS: { s: Shape; x: number; y: number; size: number; rot: number; o: num
 ];
 
 export default function Backdrop(_props: { tab?: Tab }) {
-  const { graphics } = useAccount();
+  const { graphics, saveData } = useAccount();
   const saver = typeof navigator !== "undefined" && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-  if (!graphics || saver) return null;
+  if (!graphics || saveData || saver) return null;
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden text-lime [contain:strict]" aria-hidden="true">
       {/* two soft colour clouds: just gradients, no filters */}

@@ -401,6 +401,12 @@ html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-b
     animation: tile-float 5s ease-in-out infinite;
   }
 
+  /* charts: bars grow up from the floor one after another, a line draws itself */
+  @keyframes bar-grow { from { transform: scaleY(0); } to { transform: none; } }
+  .bar-grow { transform-origin: 50% 100%; animation: bar-grow 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 38ms); }
+  @keyframes line-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+  .line-draw { animation: line-draw 1100ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
   /* a chat message arriving: grows out of the side it came from */
   @keyframes msg-pop-r {
     from {
@@ -476,4 +482,16 @@ html:is([data-style="joy"], [data-style="deep"], [data-style="vrc"]):not([data-b
 .park-away {
   transform: translate3d(-150vw, 0, 0);
   pointer-events: none;
+}
+
+/* Settings > Reduce animations: everything still works, it just happens at once */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }

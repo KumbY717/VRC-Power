@@ -227,7 +227,7 @@ export default function ActiveRental({ onClose }: { onClose: () => void }) {
             <p className="font-heading text-2xl font-bold leading-tight">{fmtLeft(left)} left</p>
             <p className={cn("mt-1 text-sm", overdueSoon ? "text-warn" : "text-muted")}>
               After {rental.overdueHours} hours this rental becomes a purchase and{" "}
-              {rental.outright} credits are forfeited.
+              {money(rental.outright)} is used.
             </p>
           </div>
         </div>

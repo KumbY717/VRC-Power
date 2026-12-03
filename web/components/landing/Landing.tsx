@@ -37,9 +37,9 @@ const STEPS = [
 ];
 
 const FAQ: [string, string][] = [
-  ["Why do I need 15 credits to rent?", `It's a security hold. You need at least ${RULES.minBalance} credits in your wallet, and the hours you use are deducted when you return the power bank.`],
-  ["What if I don't return it?", `After ${RULES.overdueHours} hours the rental becomes a purchase and ${RULES.outrightPrice} credits are used to cover the power bank.`],
-  ["I only have cash. Can I still use it?", "Yes. At events a VRC agent takes your cash and adds credits to your account on the spot."],
+  ["Why do I need $15 to rent?", `It's a security hold. You need at least $${RULES.minBalance} in your wallet, and the hours you use are deducted when you return the power bank.`],
+  ["What if I don't return it?", `After ${RULES.overdueHours} hours the rental becomes a purchase and $${RULES.outrightPrice} is used to cover the power bank.`],
+  ["I only have cash. Can I still use it?", "Yes. At events a VRC agent takes your cash and adds it to your wallet on the spot."],
   ["Can I just buy one?", `Yes. Buy outright for a flat $${RULES.outrightPrice}. The slot opens and the power bank is yours.`],
 ];
 
@@ -129,7 +129,7 @@ export default function Landing({
             <p className="text-sm font-bold uppercase tracking-wider text-lime">Rent</p>
             <p className="mt-2 font-heading text-5xl font-bold">${RULES.ratePerHour}<span className="text-2xl text-muted"> / hour</span></p>
             <ul className="mt-5 space-y-2 text-muted">
-              <li>Keep {RULES.minBalance} VRC Credits in your wallet to rent</li>
+              <li>Keep ${RULES.minBalance} in your wallet to rent</li>
               <li>Pay only for the hours you use</li>
               <li>Return to any station within {RULES.overdueHours} hours</li>
             </ul>
@@ -139,7 +139,7 @@ export default function Landing({
             <p className="mt-2 font-heading text-5xl font-bold">${RULES.outrightPrice}<span className="text-2xl text-muted"> flat</span></p>
             <ul className="mt-5 space-y-2 text-muted">
               <li>The power bank is yours to keep</li>
-              <li>Pay with credits or cash with an agent</li>
+              <li>Top up with mobile money or cash with an agent</li>
               <li>No wallet balance or returns needed</li>
             </ul>
           </div>
@@ -152,7 +152,7 @@ export default function Landing({
           <div>
             <h2 className="font-heading text-3xl font-bold">Only have cash?</h2>
             <p className="mt-2 max-w-xl text-muted">
-              Find a VRC agent at the event. Hand over cash, show your QR code, and your credits arrive instantly.
+              Find a VRC agent at the event. Hand over cash, show your QR code, and your money arrives instantly.
             </p>
           </div>
           <button onClick={onApply} className="rounded-full border-2 border-line bg-bg px-7 py-4 font-bold hover:border-lime">
