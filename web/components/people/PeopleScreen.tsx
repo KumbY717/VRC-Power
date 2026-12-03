@@ -101,7 +101,7 @@ export default function PeopleScreen({
       <div className="max-w-xs space-y-2 text-muted">
         <MessageCircle size={36} className="mx-auto text-lime" />
         <p className="font-heading text-lg font-bold text-fg">Pick a chat</p>
-        <p className="text-sm">Send messages, pictures, moments, events, places, power bank stations and credits to your friends and family.</p>
+        <p className="text-sm">Send messages, pictures, moments, events and places to your friends and family.</p>
       </div>
     </div>
   );

@@ -1,0 +1,10 @@
+# Netlify reads this from the site's base directory ("VRC power 2/vrc-power/web").
+[build]
+  command = "npm run build:prod"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Launch as an events and places app. Set these to "1" in Netlify when stations / payments are live.
+  NEXT_PUBLIC_FEATURE_POWERBANKS = "0"
+  NEXT_PUBLIC_FEATURE_PAYMENTS = "0"
+  NEXT_PUBLIC_SHOW_DEMO = "0"

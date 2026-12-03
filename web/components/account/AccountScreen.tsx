@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES, COMING_SOON } from "@/lib/features";
 import { useState } from "react";
 import { ChevronRight, CircleHelp, Clock, CreditCard, LogOut, QrCode, Settings, User, Wallet } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
@@ -19,7 +20,7 @@ import SettingsPage from "./SettingsPage";
 
 type PageId = "overview" | "profile" | "methods" | "history" | "settings" | "help";
 type Icon = React.ComponentType<{ size?: number; className?: string }>;
-type Item = { id: PageId | "qr"; icon: Icon; label: string; hint?: string; only?: "wide" | "narrow" };
+type Item = { id: PageId | "qr" | "soon"; icon: Icon; label: string; hint?: string; only?: "wide" | "narrow" };
 type Group = { title: string; items: Item[] };
 
 /** A row in the phone menu: opens the page over the whole screen. */
@@ -65,18 +66,21 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
   const [page, setPage] = useState<PageId | null>(null);
   const [qr, setQr] = useState(false);
 
-  const current: PageId | null = wide ? (page ?? "overview") : page;
+  const PAY = FEATURES.payments;
+  const current: PageId | null = wide ? (page ?? (PAY ? "overview" : "profile")) : page;
   const back = () => setPage(null);
 
   const groups: Group[] = [
     {
       title: "",
-      items: [
-        { id: "overview", icon: Wallet, label: "Overview", hint: "Spending, charts and tips" },
-        { id: "methods", icon: CreditCard, label: "Payment methods", hint: methods.length ? `${methods.length} saved` : "None saved yet" },
-        { id: "history", icon: Clock, label: "History", hint: `${history.length} transactions` },
-        { id: "qr", icon: QrCode, label: "My QR code", hint: "For cash top-ups with an agent" },
-      ],
+      items: PAY
+        ? [
+            { id: "overview", icon: Wallet, label: "Overview", hint: "Spending, charts and tips" },
+            { id: "methods", icon: CreditCard, label: "Payment methods", hint: methods.length ? `${methods.length} saved` : "None saved yet" },
+            { id: "history", icon: Clock, label: "History", hint: `${history.length} transactions` },
+            { id: "qr", icon: QrCode, label: "My QR code", hint: "For cash top-ups with an agent" },
+          ]
+        : [{ id: "soon", icon: Wallet, label: "Wallet", hint: "Coming soon" }],
     },
     {
       title: "Account",
@@ -87,19 +91,19 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
     },
     { title: "Support", items: [{ id: "help", icon: CircleHelp, label: "Help and support" }] },
   ];
-  const pick = (id: Item["id"]) => (id === "qr" ? setQr(true) : setPage(id));
+  const pick = (id: Item["id"]) => (id === "qr" ? setQr(true) : id === "soon" ? onToast(COMING_SOON.payments) : setPage(id));
 
   const detail = (
     <>
-      {current === "overview" && (
+      {PAY && current === "overview" && (
         <SubPage title="Overview" onBack={back}>
           {wide && <BalanceCard onTopUp={onTopUp} onQr={() => setQr(true)} />}
           <Overview />
         </SubPage>
       )}
       {current === "profile" && <ProfilePage onBack={back} onToast={onToast} />}
-      {current === "methods" && <MethodsPage onBack={back} onToast={onToast} onShowQr={() => setQr(true)} />}
-      {current === "history" && <HistoryPage onBack={back} />}
+      {PAY && current === "methods" && <MethodsPage onBack={back} onToast={onToast} onShowQr={() => setQr(true)} />}
+      {PAY && current === "history" && <HistoryPage onBack={back} />}
       {current === "settings" && <SettingsPage onBack={back} onToast={onToast} />}
       {current === "help" && <HelpPage onBack={back} />}
     </>
@@ -165,7 +169,7 @@ export default function AccountScreen({ onTopUp, onToast }: { onTopUp: () => voi
             </button>
           </div>
 
-          <BalanceCard onTopUp={onTopUp} onQr={() => setQr(true)} />
+          {PAY && <BalanceCard onTopUp={onTopUp} onQr={() => setQr(true)} />}
 
           {groups.map((g) => (
             <div key={g.title}>

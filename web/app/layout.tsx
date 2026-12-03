@@ -13,8 +13,12 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "VRC Power",
-  description: "Rent a power bank at any VRC station in Zimbabwe.",
+  title: { default: "VRC · Events and places in Zimbabwe", template: "%s · VRC" },
+  description: "Find events and places to go in Zimbabwe, see them on the map, save what you like and share with friends.",
+  applicationName: "VRC",
+  metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,
+  openGraph: { title: "VRC · Events and places in Zimbabwe", description: "Find events and places to go in Zimbabwe.", type: "website", locale: "en_ZW" },
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {

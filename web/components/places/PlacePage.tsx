@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { ArrowLeft, Clock, ExternalLink, Heart, MapPin, Navigation, Phone, Share2, Star, Ticket, Zap } from "lucide-react";
 import PlaceCover, { PlaceCategoryIcon } from "./PlaceCover";
 import { FriendsLine } from "@/components/people/Person";
@@ -108,7 +109,7 @@ export default function PlacePage({
         </div>
       )}
 
-      <div>
+      {FEATURES.powerBanks && <div>
         <h2 className="mb-2 flex items-center gap-2 font-heading text-lg font-bold"><Zap size={18} className="text-lime" fill="currentColor" /> {here.length ? "Power banks here" : "Closest power bank station"}</h2>
         {list.length === 0 ? (
           <p className="rounded-2xl bg-raised/70 p-4 text-sm text-muted">No power bank station is working near here right now.</p>
@@ -127,7 +128,7 @@ export default function PlacePage({
             ))}
           </ul>
         )}
-      </div>
+      </div>}
     </div>
   );
 

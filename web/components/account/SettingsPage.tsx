@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { useEffect, useState } from "react";
 import SubPage from "@/components/shared/SubPage";
 import Tabs from "@/components/shared/Tabs";
@@ -124,7 +125,7 @@ export default function SettingsPage({ onBack, onToast }: { onBack: () => void; 
 
   return (
     <SubPage title="Settings" onBack={onBack}>
-      <Tabs<Tab> tabs={session?.role === "customer" ? TABS : TABS.filter((t) => t.id !== "contact" && t.id !== "wallet")} value={tab} onChange={setTab} label="Settings sections" idPrefix="settings" />
+      <Tabs<Tab> tabs={session?.role === "customer" ? TABS.filter((t) => FEATURES.payments || t.id !== "wallet") : TABS.filter((t) => t.id !== "contact" && t.id !== "wallet").filter((t) => FEATURES.payments || t.id !== "wallet")} value={tab} onChange={setTab} label="Settings sections" idPrefix="settings" />
       <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-${tab}`} key={tab} className="list-in space-y-4">
       {tab === "appearance" && (<>
       <Card title="Appearance">

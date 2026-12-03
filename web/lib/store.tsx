@@ -1,5 +1,7 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
+
 // The customer's app state. The server owns the money, rentals and station inventory; this file asks for
 // it, shows it, and sends actions. The screens use the same hooks as before (useApp, useNow).
 
@@ -97,7 +99,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // names, positions and stock come from the server; distances are worked out here from the phone's own position
   const stations = useMemo<Station[]>(() => {
-    if (!data) return [];
+    if (!data || !FEATURES.powerBanks) return [];
     return data.stations.map((s) => ({ ...s, distanceM: pos ? Math.round(distanceM(pos, s)) : null }));
   }, [data, pos]);
 

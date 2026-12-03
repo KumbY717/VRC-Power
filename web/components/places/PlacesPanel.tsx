@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { Star, Zap } from "lucide-react";
 import PlaceCover from "./PlaceCover";
 import type { PlaceDto } from "@/lib/appTypes";
@@ -29,7 +30,7 @@ export default function PlacesPanel({ selectedId, onOpen, onSeeAll, stationPlace
             >
               <span className="fade-card absolute inset-0 block bg-raised [--fade-from:28%]"><PlaceCover place={p} titleOnPlaceholder={false} /></span>
               <span className="relative block h-[4.25rem] w-full">
-                {stationPlaceIds.has(p.id) && <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-lime text-ink" title="Power banks here"><Zap size={11} fill="currentColor" /></span>}
+                {FEATURES.powerBanks && stationPlaceIds.has(p.id) && <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-lime text-ink" title="Power banks here"><Zap size={11} fill="currentColor" /></span>}
               </span>
               <span className="relative block px-2 pb-1.5">
                 <span className="block truncate text-xs font-bold">{p.name}</span>

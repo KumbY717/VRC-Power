@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { useClosing } from "@/components/shared/Motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar, Camera, Gift, Image as ImageIcon, MapPin, Search, X, Zap } from "lucide-react";
@@ -46,7 +47,7 @@ export function AttachMenu({ onPick, onClose, canSendCredits }: { onPick: (a: At
     { id: "credits", label: "Credits", Icon: Gift, hide: !canSendCredits },
     { id: "event", label: "Event", Icon: Calendar },
     { id: "place", label: "Place", Icon: MapPin },
-    { id: "station", label: "Power banks", Icon: Zap },
+    { id: "station", label: "Power banks", Icon: Zap, hide: !FEATURES.powerBanks },
   ];
   return (
     <Sheet title="Send something" onClose={onClose}>

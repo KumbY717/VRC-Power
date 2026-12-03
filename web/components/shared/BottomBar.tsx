@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { Compass, Home, QrCode, Users } from "lucide-react";
 import Avatar from "@/components/shared/Avatar";
 import { useGlide } from "./Motion";
@@ -75,14 +76,14 @@ export default function BottomBar({
             <Compass size={22} />
           </TabButton>
         )}
-        {more && <span className="w-[4.5rem] shrink-0" aria-hidden="true" />}
-        <button
+        {more && FEATURES.powerBanks && <span className="w-[4.5rem] shrink-0" aria-hidden="true" />}
+        {FEATURES.powerBanks && <button
           onClick={onScan}
           aria-label="Scan QR code"
           className="absolute left-1/2 -top-6 grid h-[4.25rem] w-[4.25rem] -translate-x-1/2 place-items-center rounded-full border-4 border-bg bg-lime text-ink shadow-card transition-transform hover:scale-105"
         >
           <QrCode size={28} strokeWidth={2.2} />
-        </button>
+        </button>}
         {more && (
           <TabButton active={tab === "people"} label="People" onClick={() => onTab("people")}>
             <span className="relative">

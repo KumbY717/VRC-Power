@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { Clock, MapPin, Navigation, Sparkles, Star, Zap } from "lucide-react";
 import PlaceCover, { PlaceCategoryIcon } from "./PlaceCover";
 import Sheet from "@/components/shared/Sheet";
@@ -54,7 +55,7 @@ export default function PlaceSheet({
           <button onClick={() => onDirections(place)} className="flex items-center justify-center gap-2 rounded-full border-2 border-line py-2.5 text-sm font-bold hover:border-lime"><Navigation size={16} /> Directions</button>
         </div>
 
-        {list.length > 0 ? (
+        {!FEATURES.powerBanks ? null : list.length > 0 ? (
           <div>
             <p className="mb-2 flex items-center gap-2 text-sm font-bold"><Zap size={16} className="text-lime" fill="currentColor" /> {here.length ? "Power banks here" : "Closest power bank station"}</p>
             <ul className="space-y-2">

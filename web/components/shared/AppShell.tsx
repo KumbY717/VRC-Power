@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES, COMING_SOON } from "@/lib/features";
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import AccountScreen from "@/components/account/AccountScreen";
 import ThemePicker from "@/components/account/ThemePicker";
@@ -100,7 +101,7 @@ function CustomerApp() {
   // coming back from Paynow's card page: reopen the top-up screen on that payment
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get("paynow");
-    if (ref && /^VRC-[A-Z0-9]{12}$/.test(ref)) {
+    if (FEATURES.payments && ref && /^VRC-[A-Z0-9]{12}$/.test(ref)) {
       setResumeRef(ref);
       setTopUpOpen(true);
     }
@@ -114,6 +115,10 @@ function CustomerApp() {
   }, [toast]);
 
   function openScan(req: ScanRequest = {}) {
+    if (!FEATURES.powerBanks) {
+      setToast(COMING_SOON.powerBanks);
+      return;
+    }
     // one power bank at a time: renting again just opens the current rental
     if (rental && req.mode !== "buy") {
       if (req.mode === "rent") setToast("You already have a power bank out.");

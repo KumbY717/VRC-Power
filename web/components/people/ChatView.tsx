@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Home, Plus, Send } from "lucide-react";
 import ChatMessage from "./ChatMessage";
@@ -188,7 +189,7 @@ export default function ChatView({
       <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-live="polite">
         {head && msgs.length === 0 && (
           <p className="mx-auto mt-10 max-w-xs rounded-2xl bg-raised/60 p-5 text-center text-sm text-muted">
-            {family ? "Say hello to your family. Everyone in the family sees this chat." : `Say hello to ${head.name}. You can send pictures, moments, events, places, power bank stations${head.kind === "dm" ? " and credits" : ""}.`}
+            {family ? "Say hello to your family. Everyone in the family sees this chat." : `Say hello to ${head.name}. You can send pictures, moments, events, places${FEATURES.powerBanks ? ", power bank stations" : ""}${FEATURES.payments && head.kind === "dm" ? " and credits" : ""}.`}
           </p>
         )}
         <ul className="space-y-2">{rows}</ul>
@@ -209,7 +210,7 @@ export default function ChatView({
       </form>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendPhoto(f); }} />
 
-      {sheet === "attach" && <AttachMenu onPick={pickAttach} onClose={() => setSheet(null)} canSendCredits={head?.kind === "dm"} />}
+      {sheet === "attach" && <AttachMenu onPick={pickAttach} onClose={() => setSheet(null)} canSendCredits={FEATURES.payments && head?.kind === "dm"} />}
       {sheet === "event" && <EventPicker family={!!family} onPick={(id) => void share("event", id)} onClose={() => setSheet(null)} />}
       {sheet === "place" && <PlacePicker onPick={(id) => void share("place", id)} onClose={() => setSheet(null)} />}
       {sheet === "station" && <StationPicker onPick={(id) => void share("station", id)} onClose={() => setSheet(null)} />}

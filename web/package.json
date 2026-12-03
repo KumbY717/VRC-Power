@@ -6,9 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:prod": "node scripts/make-pg-schema.mjs && prisma generate --schema prisma/schema.postgres.prisma && next build",
+    "db:push:prod": "node scripts/make-pg-schema.mjs && prisma db push --schema prisma/schema.postgres.prisma",
+    "seed:prod": "node scripts/make-pg-schema.mjs && prisma generate --schema prisma/schema.postgres.prisma && NODE_ENV=production tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@neon/config": "^1.14.16",
+    "@neon/env": "^2.1.19",
     "@prisma/client": "^6.19.3",
     "lucide-react": "^1.76.0",
     "maplibre-gl": "^6.19.0",

@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarDays, List, MapPin, MapPinned, QrCode, Search, SlidersHorizontal } from "lucide-react";
 import EventSheet from "@/components/events/EventSheet";
@@ -69,6 +70,7 @@ export default function HomeScreen({
   onOpenPlaces: () => void;
 }) {
   const { stations, balance, rental } = useApp();
+  const PB = FEATURES.powerBanks;
   const { pos } = useLocation();
   const { events, byId: eventById, now: eventsNow, posters, setPosters } = useEvents();
   const { places, byId: placeById, pins, setPins } = usePlaces();
@@ -97,6 +99,11 @@ export default function HomeScreen({
         (!onlyAvailable || isAvailable(s))
     );
   }, [stations, query, onlyAvailable]);
+
+  // with no stations yet, the search box finds events and places instead
+  const q2 = query.trim().toLowerCase();
+  const shownEvents = useMemo(() => (PB || !q2 ? events : events.filter((e) => `${e.title} ${e.venue} ${e.address} ${e.category}`.toLowerCase().includes(q2))), [PB, q2, events]);
+  const shownPlaces = useMemo(() => (PB || !q2 ? places : places.filter((p) => `${p.name} ${p.address} ${p.category}`.toLowerCase().includes(q2))), [PB, q2, places]);
 
   const selected = stations.find((s) => s.id === selectedId) ?? null;
   const selectedEvent = selectedEventId ? eventById(selectedEventId) ?? null : null;
@@ -231,13 +238,13 @@ export default function HomeScreen({
         insetBottom={navStation ? 400 : selected || selectedEvent || selectedPlace ? 480 : 270}
         insetRight={lg ? 370 : md ? 340 : 0}
         route={routeLine}
-        events={events}
+        events={shownEvents}
         eventsNow={eventsNow}
         showCards={posters}
         onToggleCards={setPosters}
         selectedEventId={selectedEventId}
         onSelectEvent={pickEvent}
-        places={places}
+        places={shownPlaces}
         showPlaces={pins}
         onTogglePlaces={setPins}
         selectedPlaceId={selectedPlaceId}
@@ -258,7 +265,7 @@ export default function HomeScreen({
             {/* the running time stays on screen while a power bank is out, even with a station card open */}
             {rental && <RentalTimerChip onOpen={onOpenRental} />}
             <NotificationsBell onOpen={(k, id) => (k === "event" ? onOpenEvent(id) : onOpenPlace(id))} />
-            <BalanceChip balance={balance} onTopUp={onTopUp} />
+            {FEATURES.payments && <BalanceChip balance={balance} onTopUp={onTopUp} />}
           </div>
           <div className="order-3 flex w-full items-center gap-2 md:order-2 md:w-full">
             <label className="flex min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-surface map-glass px-4 py-3 shadow-card focus-within:border-lime">
@@ -266,11 +273,11 @@ export default function HomeScreen({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search stations or venues"
+                placeholder={PB ? "Search stations or venues" : "Search events and places"}
                 className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
               />
             </label>
-            <button
+            {PB && <button
               onClick={() => setOnlyAvailable((v) => !v)}
               aria-pressed={onlyAvailable}
               aria-label={onlyAvailable ? "Showing stations with power banks ready" : "Show only stations with power banks ready"}
@@ -281,14 +288,14 @@ export default function HomeScreen({
             >
               <SlidersHorizontal size={16} />
               <span className="hidden sm:inline">{onlyAvailable ? "Available" : "All"}</span>
-            </button>
-            <button
+            </button>}
+            {PB && <button
               onClick={() => setListOpen(true)}
               aria-label={`Station list, ${live.length} live`}
               className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface map-glass px-4 py-3 text-sm font-semibold shadow-card hover:border-lime md:hidden"
             >
               <List size={16} /> {live.length}
-            </button>
+            </button>}
           </div>
         </header>
 
@@ -305,7 +312,7 @@ export default function HomeScreen({
             </div>
             {leftFree && (
               <div className="anim-sheet space-y-3 md:max-w-md">
-                {(events.length > 0 || places.length > 0) && (
+                {(shownEvents.length > 0 || shownPlaces.length > 0) && (
                   <div className="pointer-events-auto flex flex-wrap gap-2 md:hidden">
                     {events.length > 0 && (
                       <button
@@ -329,7 +336,15 @@ export default function HomeScreen({
                     )}
                   </div>
                 )}
-                {rental ? (
+                {!PB ? (
+                  <div className="pointer-events-auto flex items-center gap-3 rounded-3xl border border-line bg-surface map-glass p-3 shadow-card">
+                    <Mascot size={44} />
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <p className="font-heading text-lg font-bold">Find your next outing</p>
+                      <p className="text-xs text-muted">Events and places across Zimbabwe. <span className="font-semibold text-fg">Power bank stations are coming soon.</span></p>
+                    </div>
+                  </div>
+                ) : rental ? (
                   <div className="pointer-events-auto">
                     <RentalBanner onOpen={onOpenRental} />
                   </div>
@@ -370,7 +385,7 @@ export default function HomeScreen({
           {/* right: the station list (wide screens; phones open it from the List button) */}
           <div className="pointer-events-auto hidden max-h-[calc(100dvh-26rem)] w-72 shrink-0 flex-col gap-3 self-start md:flex lg:w-80">
           <EventsPanel selectedId={selectedEventId} onOpen={pickEvent} onSeeAll={onOpenEvents} />
-          <aside className="min-h-[7rem] flex-1 overflow-y-auto rounded-3xl border border-line bg-surface map-glass p-4 shadow-card">
+          {PB && <aside className="min-h-[7rem] flex-1 overflow-y-auto rounded-3xl border border-line bg-surface map-glass p-4 shadow-card">
             <h2 className="mb-3 flex items-center justify-between font-heading text-lg font-bold">
               <span>
                 Nearby stations
@@ -379,7 +394,7 @@ export default function HomeScreen({
               <MapPin size={18} className="text-lime" />
             </h2>
             <NearbyList stations={visible} selectedId={selectedId} onSelect={pick} />
-          </aside>
+          </aside>}
           </div>
         </div>
       </div>

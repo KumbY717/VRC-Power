@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURES } from "@/lib/features";
 import { Heart, MapPin, Star, Zap } from "lucide-react";
 import PlaceCover, { PlaceCategoryIcon } from "./PlaceCover";
 import { FriendsLine } from "@/components/people/Person";
@@ -30,7 +31,7 @@ export default function PlaceCard({
           <span className="absolute left-3 top-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
             <span className="inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-white"><PlaceCategoryIcon category={place.category} size={12} /> {placeCategoryLabel(place.category)}</span>
             {place.featured && <span className="rounded-full bg-sun px-2.5 py-1 text-ink">Top pick</span>}
-            {hasStation && <span className="inline-flex items-center gap-1 rounded-full bg-lime px-2.5 py-1 text-ink"><Zap size={12} fill="currentColor" /> Power banks here</span>}
+            {FEATURES.powerBanks && hasStation && <span className="inline-flex items-center gap-1 rounded-full bg-lime px-2.5 py-1 text-ink"><Zap size={12} fill="currentColor" /> Power banks here</span>}
           </span>
         </span>
         <span className="relative -mt-6 block space-y-1 px-4 pb-4">
